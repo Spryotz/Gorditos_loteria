@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Lotería Mexicana - Generador PDF</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<h1>Generador de Tablas de Lotería Mexicana</h1>
+
+<div class="controls">
+  <label>
+    Cantidad de tablas:
+    <input type="number" id="cantidad" value="4" min="1">
+  </label>
+
+  <label>
+    Ancho de tabla (mm):
+    <input type="number" id="anchoTabla" value="150" min="80">
+  </label>
+
+  <label>
+    Alto de tabla (mm):
+    <input type="number" id="altoTabla" value="150" min="80">
+  </label>
+
+  <button onclick="generarTablas()">Generar tablas</button>
+  <button onclick="descargarPDF()">Descargar PDF</button>
+</div>
+
+<div id="contenedor-tablas"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
