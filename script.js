@@ -51,12 +51,6 @@
       ctx.restore();
     }
   }
-  function dibujarImagenCubriendo(ctx, img, x, y, w, h) {
-    const escala = Math.max(w / img.naturalWidth, h / img.naturalHeight);
-    const sw = w / escala, sh = h / escala;
-    const sx = (img.naturalWidth - sw) / 2, sy = (img.naturalHeight - sh) / 2;
-    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
-  }
   function crearTabla(c) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(c.ancho * PX_CM); canvas.height = Math.round(c.alto * PX_CM);
@@ -66,7 +60,8 @@
     const cw = canvas.width / c.lado, ch = canvas.height / c.lado;
     cartas.forEach((img, i) => {
       const x = (i % c.lado) * cw, y = Math.floor(i / c.lado) * ch;
-      dibujarImagenCubriendo(ctx, img, x, y, cw, ch);
+      // Dibuja la imagen completa estirándola/ensanchándola al tamaño exacto de la celda
+      ctx.drawImage(img, x, y, cw, ch);
     });
     return canvas;
   }
