@@ -8,14 +8,8 @@ const SEPARACION_MM = 3;
 
 let imagenes = [];
 
-// Carga las 54 cartas desde la carpeta "imagenes".
-// Estructura esperada:
-// Plantillas/
-//   index.html
-//   style.css
-//   plantilla.js
-//   imagenes/
-//     1.jpg ... 54.jpg
+// Carga las 54 cartas directamente desde la misma carpeta que index.html.
+// Estructura esperada: index.html, plantilla.js y 1.jpg ... 54.jpg al mismo nivel.
 async function cargarImagenes() {
   const promesas = [];
 
@@ -27,7 +21,7 @@ async function cargarImagenes() {
         console.error("No se pudo cargar la imagen:", img.src);
         resolve(null);
       };
-      img.src = `imagenes/${numero}.jpg`;
+      img.src = `./${numero}.jpg`;
     }));
   }
 
@@ -167,7 +161,7 @@ async function generarPlantilla() {
     if (cargadas !== TOTAL_IMAGENES) {
       alert(
         `Solo se pudieron cargar ${cargadas} de las 54 imágenes. ` +
-        "Revisa que estén en la carpeta imagenes y se llamen 1.jpg a 54.jpg."
+        "Coloca las imágenes 1.jpg a 54.jpg en la misma carpeta que index.html, sin subcarpetas."
       );
       estado.textContent = "No se pudieron cargar todas las imágenes.";
       return;
