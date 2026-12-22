@@ -1,144 +1,136 @@
 /*****************************************************
- * CONFIGURACIÓN DE IMÁGENES
+ * Lotería PRO – Generador de Tablas + Plantillas
  *****************************************************/
 
-const imagenesLoteria = [
-  "imagenes/1_el_gallo.jpg",
-  "imagenes/2_el_diablo.jpg",
-  "imagenes/3_la_dama.jpg",
-  "imagenes/4_el_catrin.jpg",
-  "imagenes/5_el_paraguas.jpg",
-  "imagenes/6_la_sirena.jpg",
-  "imagenes/7_la_escalera.jpg",
-  "imagenes/8_la_botella.jpg",
-  "imagenes/9_el_barril.jpg",
-  "imagenes/10_el_arbol.jpg",
-  "imagenes/11_el_melon.jpg",
-  "imagenes/12_el_valiente.jpg",
-  "imagenes/13_el_gorrito.jpg",
-  "imagenes/14_la_muerte.jpg",
-  "imagenes/15_la_pera.jpg",
-  "imagenes/16_la_bandera.jpg",
-  "imagenes/17_el_bandolon.jpg",
-  "imagenes/18_el_violoncello.jpg",
-  "imagenes/19_la_garza.jpg",
-  "imagenes/20_el_pajaro.jpg",
-  "imagenes/21_la_mano.jpg",
-  "imagenes/22_la_bota.jpg",
-  "imagenes/23_la_luna.jpg",
-  "imagenes/24_el_cotorro.jpg",
-  "imagenes/25_el_borracho.jpg",
-  "imagenes/26_el_negrito.jpg",
-  "imagenes/27_el_corazon.jpg",
-  "imagenes/28_la_sandia.jpg",
-  "imagenes/29_el_tambor.jpg",
-  "imagenes/30_el_camaron.jpg",
-  "imagenes/31_las_jaras.jpg",
-  "imagenes/32_el_musico.jpg",
-  "imagenes/33_la_arana.jpg",
-  "imagenes/34_el_soldado.jpg",
-  "imagenes/35_la_estrella.jpg",
-  "imagenes/36_el_cazo.jpg",
-  "imagenes/37_el_mundo.jpg",
-  "imagenes/38_el_apache.jpg",
-  "imagenes/39_el_nopal.jpg",
-  "imagenes/40_el_alacran.jpg",
-  "imagenes/41_la_rosa.jpg",
-  "imagenes/42_la_calavera.jpg",
-  "imagenes/43_la_campana.jpg",
-  "imagenes/44_el_cantarito.jpg",
-  "imagenes/45_el_venado.jpg",
-  "imagenes/46_el_sol.jpg",
-  "imagenes/47_la_corona.jpg",
-  "imagenes/48_la_chalupa.jpg",
-  "imagenes/49_el_pino.jpg",
-  "imagenes/50_el_pescado.jpg",
-  "imagenes/51_la_palma.jpg",
-  "imagenes/52_la_maceta.jpg",
-  "imagenes/53_el_arpa.jpg",
-  "imagenes/54_la_rana.jpg"
+const NOMBRES_CARTAS = [
+  "El Gallo", "El Diablo", "La Dama", "El Catrín", "El Paraguas",
+  "La Sirena", "La Escalera", "La Botella", "El Barril", "El Árbol",
+  "El Melón", "El Valiente", "El Gorrito", "La Muerte", "La Pera",
+  "La Bandera", "El Bandolón", "El Violoncello", "La Garza", "El Pájaro",
+  "La Mano", "La Bota", "La Luna", "El Cotorro", "El Borracho",
+  "El Negrito", "El Corazón", "La Sandía", "El Tambor", "El Camarón",
+  "Las Jaras", "El Músico", "La Araña", "El Soldado", "La Estrella",
+  "El Cazo", "El Mundo", "El Apache", "El Nopal", "El Alacrán",
+  "La Rosa", "La Calavera", "La Campana", "El Cantarito", "El Venado",
+  "El Sol", "La Corona", "La Chalupa", "El Pino", "El Pescado",
+  "La Palma", "La Maceta", "El Arpa", "La Rana"
 ];
+
+const RUTAS_IMAGENES = NOMBRES_CARTAS.map((_, i) => {
+  const num = i + 1;
+  const nombre = NOMBRES_CARTAS[i]
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, "_");
+  return {
+    id: num,
+    nombre: NOMBRES_CARTAS[i],
+    rutas: [
+      `imagenes/${num}_${nombre}.jpg`,
+      `imagenes/${num}.jpg`,
+      `imagenes/${nombre}.jpg`
+    ]
+  };
+});
+
+let imagenesCargadas = []; // {id, nombre, img}
+let cartasFijas = {};      // { "fila-col": idCarta }
+let modoActual = "tablas";
 
 /*****************************************************
  * UTILIDADES
  *****************************************************/
-
-function mezclar(array) {
-  return [...array].sort(() => Math.random() - 0.5);
-}
-
-/*****************************************************
- * GENERADOR DE TABLAS
- *****************************************************/
-
-function generarTablas() {
-  const contenedor = document.getElementById("contenedor-tablas");
-  contenedor.innerHTML = "";
-
-  const cantidad = Number(document.getElementById("cantidad").value);
-  const anchoTabla = Number(document.getElementById("anchoTabla").value);
-  const altoTabla = Number(document.getElementById("altoTabla").value);
-
-  const anchoCelda = anchoTabla / 5;
-  const altoCelda = altoTabla / 5;
-
-  for (let i = 0; i < cantidad; i++) {
-    const tabla = document.createElement("div");
-    tabla.className = "tabla";
-    tabla.style.width = `${anchoTabla}mm`;
-    tabla.style.height = `${altoTabla}mm`;
-
-    const cartas = mezclar(imagenesLoteria).slice(0, 25);
-
-    cartas.forEach(src => {
-      const celda = document.createElement("div");
-      celda.className = "celda";
-      celda.style.width = `${anchoCelda}mm`;
-      celda.style.height = `${altoCelda}mm`;
-
-      const img = document.createElement("img");
-      img.src = src;
-      img.alt = "Carta de Lotería";
-
-      celda.appendChild(img);
-      tabla.appendChild(celda);
-    });
-
-    contenedor.appendChild(tabla);
+function mezclar(arr) {
+  const copia = [...arr];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
   }
+  return copia;
+}
+
+function cmAmm(cm) {
+  return cm * 10;
+}
+
+function setEstado(texto) {
+  const el = document.getElementById("estado");
+  if (el) el.textContent = texto;
 }
 
 /*****************************************************
- * EXPORTAR PDF
+ * CARGA DE IMÁGENES
  *****************************************************/
+async function cargarImagenesDesdeCarpeta() {
+  const promesas = RUTAS_IMAGENES.map(carta => {
+    return new Promise(resolve => {
+      let intento = 0;
+      function probar() {
+        if (intento >= carta.rutas.length) {
+          resolve(null);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => resolve({ id: carta.id, nombre: carta.nombre, img });
+        img.onerror = () => { intento++; probar(); };
+        img.src = carta.rutas[intento];
+      }
+      probar();
+    });
+  });
 
-async function descargarPDF() {
-  const { jsPDF } = window.jspdf;
-  const pdf = new jsPDF("p", "mm", "letter");
+  const resultados = await Promise.all(promesas);
+  const nuevas = resultados.filter(Boolean);
 
-  const tablas = document.querySelectorAll(".tabla");
-  let y = 10;
+  if (nuevas.length > imagenesCargadas.length) {
+    imagenesCargadas = nuevas;
+  }
+  return imagenesCargadas.length;
+}
 
-  for (let i = 0; i < tablas.length; i++) {
-    if (y + 80 > 270) {
-      pdf.addPage();
-      y = 10;
+function cargarImagenesDesdeInput(files) {
+  return new Promise(resolve => {
+    const lista = Array.from(files).filter(f => f.type.startsWith("image/"));
+    if (lista.length === 0) {
+      resolve(0);
+      return;
     }
 
-    await pdf.html(tablas[i], {
-      x: 10,
-      y: y,
-      html2canvas: { scale: 0.7 }
+    lista.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+    let cargadas = 0;
+    const temp = [];
+
+    lista.forEach((file, idx) => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const id = idx + 1;
+          temp.push({
+            id,
+            nombre: NOMBRES_CARTAS[idx] || `Carta ${id}`,
+            img
+          });
+          cargadas++;
+          if (cargadas === lista.length) {
+            imagenesCargadas = temp.sort((a, b) => a.id - b.id);
+            resolve(imagenesCargadas.length);
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
     });
-
-    y += 90;
-  }
-
-  pdf.save("loteria_mexicana.pdf");
+  });
 }
 
 /*****************************************************
- * INICIO
+ * MODOS (Tablas / Plantilla)
  *****************************************************/
-
-window.onload = generarTablas;
+function cambiarModo(modo) {
+  modoActual = modo;
+  document.querySelectorAll(".modo-btn").forEach(btn => {
+    btn.classList.toggle("activo", btn.data
+... 
