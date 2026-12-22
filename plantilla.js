@@ -1,268 +1,63 @@
+/* SPRYOTZ - Generador de láminas. Utiliza exclusivamente plantilla.jpg. */
 (() => {
-  "use strict";
-const { jsPDF } = window.jspdf;
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const MARGEN_MM = 3;
+  const SEPARACION_MM = 3;
 
-const TOTAL_IMAGENES = 54;
-const MARGEN_MM = 3;
-const SEPARACION_MM = 3;
-
-let imagenes = [];
-
-// Carga las 54 cartas directamente desde la misma carpeta que index.html.
-// Estructura esperada: index.html, plantilla.js y 1.jpg ... 54.jpg al mismo nivel.
-async function cargarImagenes() {
-  const promesas = [];
-
-  for (let numero = 1; numero <= TOTAL_IMAGENES; numero++) {
-    promesas.push(new Promise((resolve) => {
+  function cargarPlantilla() {
+    return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => {
-        console.error("No se pudo cargar la imagen:", img.src);
-        resolve(null);
-      };
-      img.src = `./${numero}.jpg`;
-    }));
-  }
-
-  const resultados = await Promise.all(promesas);
-  imagenes = resultados.filter(Boolean);
-  return imagenes.length;
-}
-
-// Calcula cuántas láminas completas caben en una hoja.
-// Se contempla la separación entre láminas, pero no después de la última.
-function calcularAcomodo(anchoHoja, altoHoja, anchoLam, altoLam) {
-  const espacioW = anchoHoja - MARGEN_MM * 2;
-  const espacioH = altoHoja - MARGEN_MM * 2;
-
-  const columnas = Math.floor(
-    (espacioW + SEPARACION_MM) / (anchoLam + SEPARACION_MM)
-  );
-  const filas = Math.floor(
-    (espacioH + SEPARACION_MM) / (altoLam + SEPARACION_MM)
-  );
-
-  return {
-    columnas,
-    filas,
-    total: Math.max(0, columnas) * Math.max(0, filas)
-  };
-}
-
-function obtenerOrientacion(anchoLam, altoLam, preferencia) {
-  // Carta estadounidense: 215.9 × 279.4 mm.
-  const carta = { ancho: 215.9, alto: 279.4 };
-
-  const vertical = calcularAcomodo(
-    carta.ancho, carta.alto, anchoLam, altoLam
-  );
-  const horizontal = calcularAcomodo(
-    carta.alto, carta.ancho, anchoLam, altoLam
-  );
-
-  if (preferencia === "portrait") {
-    return {
-      orientacion: "portrait",
-      anchoHoja: carta.ancho,
-      altoHoja: carta.alto,
-      ...vertical
-    };
-  }
-
-  if (preferencia === "landscape") {
-    return {
-      orientacion: "landscape",
-      anchoHoja: carta.alto,
-      altoHoja: carta.ancho,
-      ...horizontal
-    };
-  }
-
-  // En modo automático se elige la orientación que permita colocar más.
-  // En empate se conserva vertical.
-  if (horizontal.total > vertical.total) {
-    return {
-      orientacion: "landscape",
-      anchoHoja: carta.alto,
-      altoHoja: carta.ancho,
-      ...horizontal
-    };
-  }
-
-  return {
-    orientacion: "portrait",
-    anchoHoja: carta.ancho,
-    altoHoja: carta.alto,
-    ...vertical
-  };
-}
-
-function dibujarLamina(doc, baseX, baseY, anchoLam, altoLam, columnas, filas) {
-  const cartaW = anchoLam / columnas;
-  const cartaH = altoLam / filas;
-
-  let indice = 0;
-
-  for (let fila = 0; fila < filas; fila++) {
-    for (let columna = 0; columna < columnas; columna++) {
-      const x = baseX + columna * cartaW;
-      const y = baseY + fila * cartaH;
-
-      doc.addImage(imagenes[indice], "JPEG", x, y, cartaW, cartaH);
-
-      doc.setDrawColor(0, 0, 0);
-      doc.setLineWidth(0.2);
-      doc.rect(x, y, cartaW, cartaH);
-
-      indice++;
-    }
-  }
-}
-
-async function generarPlantilla() {
-  const boton = document.getElementById("lamPDF");
-  const estado = document.getElementById("lamEstado");
-
-  try {
-    const cantidad = Number.parseInt(
-      document.getElementById("lamCantidad").value, 10
-    );
-    const anchoCm = Number.parseFloat(
-      document.getElementById("lamAncho").value
-    );
-    const altoCm = Number.parseFloat(
-      document.getElementById("lamAlto").value
-    );
-    const orientacionElegida = document.getElementById("lamOrientacion").value;
-    const grid = document.getElementById("lamGrid").value;
-
-    if (!Number.isInteger(cantidad) || cantidad < 1) {
-      alert("Indica una cantidad de láminas igual o mayor que 1.");
-      return;
-    }
-
-    if (!Number.isFinite(anchoCm) || !Number.isFinite(altoCm) ||
-        anchoCm <= 0 || altoCm <= 0) {
-      alert("Indica medidas válidas mayores que cero.");
-      return;
-    }
-
-    if (!window.jspdf || !jsPDF) {
-      alert("No se pudo cargar jsPDF. Revisa tu conexión a internet.");
-      return;
-    }
-
-    boton.disabled = true;
-    estado.textContent = "Cargando las 54 imágenes...";
-
-    const cargadas = await cargarImagenes();
-
-    if (cargadas !== TOTAL_IMAGENES) {
-      alert(
-        `Solo se pudieron cargar ${cargadas} de las 54 imágenes. ` +
-        "Coloca las imágenes 1.jpg a 54.jpg en la misma carpeta que index.html, sin subcarpetas."
-      );
-      estado.textContent = "No se pudieron cargar todas las imágenes.";
-      return;
-    }
-
-    const anchoLam = anchoCm * 10;
-    const altoLam = altoCm * 10;
-
-    const columnasCartas = grid === "9x6" ? 9 : 6;
-    const filasCartas = grid === "9x6" ? 6 : 9;
-
-    const acomodo = obtenerOrientacion(
-      anchoLam, altoLam, orientacionElegida
-    );
-
-    if (acomodo.total < 1) {
-      alert(
-        "La lámina no cabe en una hoja tamaño carta con los márgenes de 3 mm. " +
-        "Reduce sus medidas o cambia la orientación."
-      );
-      estado.textContent = "Las medidas no caben en la hoja.";
-      return;
-    }
-
-    const doc = new jsPDF({
-      orientation: acomodo.orientacion,
-      unit: "mm",
-      format: "letter"
+      img.onerror = () => reject(new Error('No se pudo cargar plantilla.jpg. Sube ese archivo a la raíz del repositorio, junto a index.html.'));
+      img.src = new URL('./plantilla.jpg', document.baseURI).href;
     });
-
-    const laminasPorHoja = acomodo.total;
-    let laminaActual = 0;
-
-    estado.textContent =
-      `Generando PDF: ${acomodo.orientacion === "portrait" ? "vertical" : "horizontal"}, ` +
-      `${laminasPorHoja} lámina(s) por hoja...`;
-
-    while (laminaActual < cantidad) {
-      const usadas = Math.min(laminasPorHoja, cantidad - laminaActual);
-
-      // Centra el bloque de láminas realmente utilizadas en esta página.
-      // Así, la última hoja no deja huecos innecesarios en un extremo.
-      const columnasUsadas = Math.min(acomodo.columnas, usadas);
-      const filasUsadas = Math.ceil(usadas / acomodo.columnas);
-
-      const anchoBloque =
-        columnasUsadas * anchoLam +
-        (columnasUsadas - 1) * SEPARACION_MM;
-
-      const altoBloque =
-        filasUsadas * altoLam +
-        (filasUsadas - 1) * SEPARACION_MM;
-
-      const offsetX = (acomodo.anchoHoja - anchoBloque) / 2;
-      const offsetY = (acomodo.altoHoja - altoBloque) / 2;
-
-      for (let i = 0; i < usadas; i++) {
-        const columna = i % acomodo.columnas;
-        const fila = Math.floor(i / acomodo.columnas);
-
-        const baseX = offsetX + columna * (anchoLam + SEPARACION_MM);
-        const baseY = offsetY + fila * (altoLam + SEPARACION_MM);
-
-        dibujarLamina(
-          doc,
-          baseX,
-          baseY,
-          anchoLam,
-          altoLam,
-          columnasCartas,
-          filasCartas
-        );
-      }
-
-      laminaActual += usadas;
-
-      if (laminaActual < cantidad) {
-        doc.addPage("letter", acomodo.orientacion);
-      }
-    }
-
-    doc.save("laminas_loteria.pdf");
-
-    estado.textContent =
-      `PDF generado. ${cantidad} lámina(s), ${laminasPorHoja} por hoja, ` +
-      `orientación ${acomodo.orientacion === "portrait" ? "vertical" : "horizontal"}.`;
-  } catch (error) {
-    console.error("Error al generar el PDF:", error);
-    alert("Ocurrió un error al generar el PDF. Revisa la consola del navegador.");
-    estado.textContent = "Ocurrió un error al generar el PDF.";
-  } finally {
-    boton.disabled = false;
   }
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  const boton = document.getElementById("lamPDF");
-
-  if (boton) {
-    boton.addEventListener("click", generarPlantilla);
+  function calcular(hojaW, hojaH, lamW, lamH) {
+    const cols = Math.floor((hojaW - 2*MARGEN_MM + SEPARACION_MM) / (lamW + SEPARACION_MM));
+    const rows = Math.floor((hojaH - 2*MARGEN_MM + SEPARACION_MM) / (lamH + SEPARACION_MM));
+    return { cols: Math.max(0, cols), rows: Math.max(0, rows), total: Math.max(0, cols)*Math.max(0, rows) };
   }
-});
-
+  function elegirOrientacion(w, h, preferida) {
+    const vertical = calcular(215.9, 279.4, w, h), horizontal = calcular(279.4, 215.9, w, h);
+    if (preferida === 'portrait' || (preferida === 'auto' && vertical.total >= horizontal.total)) return { orient: 'portrait', pageW: 215.9, pageH: 279.4, ...vertical };
+    return { orient: 'landscape', pageW: 279.4, pageH: 215.9, ...horizontal };
+  }
+  async function generar() {
+    const btn = $('lamPDF'), status = $('lamEstado'); btn.disabled = true;
+    try {
+      const cantidad = Number.parseInt($('lamCantidad').value, 10);
+      const ancho = Number.parseFloat($('lamAncho').value) * 10;
+      const alto = Number.parseFloat($('lamAlto').value) * 10;
+      const orientacion = $('lamOrientacion').value;
+      if (!Number.isInteger(cantidad) || cantidad < 1) throw new Error('Indica una cantidad de láminas igual o mayor que 1.');
+      if (!(ancho > 0 && alto > 0 && Number.isFinite(ancho) && Number.isFinite(alto))) throw new Error('Indica medidas válidas mayores que cero.');
+      if (!window.jspdf?.jsPDF) throw new Error('No se pudo cargar jsPDF. Comprueba tu conexión a internet.');
+      status.textContent = 'Cargando plantilla.jpg...';
+      const plantilla = await cargarPlantilla();
+      const a = elegirOrientacion(ancho, alto, orientacion);
+      if (!a.total) throw new Error('La lámina no cabe en una hoja tamaño carta con los márgenes de 3 mm. Reduce sus medidas o cambia la orientación.');
+      const jsPDF = window.jspdf.jsPDF;
+      const doc = new jsPDF({ orientation: a.orient, unit: 'mm', format: 'letter' });
+      let hechas = 0;
+      while (hechas < cantidad) {
+        const usadas = Math.min(a.total, cantidad - hechas);
+        const colsUsadas = Math.min(a.cols, usadas), rowsUsadas = Math.ceil(usadas / a.cols);
+        const bloqueW = colsUsadas*ancho + (colsUsadas-1)*SEPARACION_MM;
+        const bloqueH = rowsUsadas*alto + (rowsUsadas-1)*SEPARACION_MM;
+        const ox = (a.pageW-bloqueW)/2, oy = (a.pageH-bloqueH)/2;
+        for (let i = 0; i < usadas; i++) {
+          const col = i % a.cols, row = Math.floor(i/a.cols);
+          const x = ox + col*(ancho+SEPARACION_MM), y = oy + row*(alto+SEPARACION_MM);
+          doc.addImage(plantilla, 'JPEG', x, y, ancho, alto);
+        }
+        hechas += usadas;
+        if (hechas < cantidad) doc.addPage('letter', a.orient);
+      }
+      doc.save('spryotz_laminas.pdf');
+      status.textContent = `PDF generado: ${cantidad} lámina(s), ${a.total} por hoja, orientación ${a.orient === 'portrait' ? 'vertical' : 'horizontal'}.`;
+    } catch (e) { console.error(e); status.textContent = e.message; alert(e.message); }
+    finally { btn.disabled = false; }
+  }
+  document.addEventListener('DOMContentLoaded', () => $('lamPDF')?.addEventListener('click', generar));
 })();

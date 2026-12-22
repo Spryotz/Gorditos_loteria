@@ -3,20 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Generador de Lotería</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#245b36">
+  <title>Spryotz | Generador de Lotería</title>
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <main class="contenedor">
     <header class="encabezado">
-      <p class="etiqueta">GENERADOR DE LOTERÍA</p>
+      <p class="etiqueta">SPRYOTZ</p>
       <h1>Generador de Lotería</h1>
-      <p class="descripcion">Elige qué deseas crear: tablas o láminas completas de 54 cartas.</p>
+      <p class="descripcion">Crea tablas con las 54 cartas o láminas a partir de tu plantilla.</p>
     </header>
 
     <nav class="pestanas" aria-label="Tipo de generador">
       <button type="button" class="pestana activa" data-panel="panelTablas" aria-selected="true">Tablas de lotería</button>
-      <button type="button" class="pestana" data-panel="panelLaminas" aria-selected="false">Láminas de 54 cartas</button>
+      <button type="button" class="pestana" data-panel="panelLaminas" aria-selected="false">Láminas</button>
     </nav>
 
     <section id="panelTablas" class="panel panel-generador">
@@ -26,75 +27,19 @@
         <input type="number" id="tblCantidad" min="1" max="100" step="1" value="10">
       </div>
       <div class="grupo-campos">
-        <div class="campo">
-          <label for="tblAncho">Ancho de cada tabla (cm)</label>
-          <input type="number" id="tblAncho" min="1" max="100" step="0.1" value="10">
-        </div>
-        <div class="campo">
-          <label for="tblAlto">Alto de cada tabla (cm)</label>
-          <input type="number" id="tblAlto" min="1" max="100" step="0.1" value="15">
-        </div>
+        <div class="campo"><label for="tblAncho">Ancho de cada tabla (cm)</label><input type="number" id="tblAncho" min="1" max="100" step="0.1" value="10"></div>
+        <div class="campo"><label for="tblAlto">Alto de cada tabla (cm)</label><input type="number" id="tblAlto" min="1" max="100" step="0.1" value="15"></div>
       </div>
       <div class="grupo-campos">
-        <div class="campo">
-          <label for="tblFormato">Formato de la cuadrícula</label>
-          <select id="tblFormato">
-            <option value="3">3 × 3</option>
-            <option value="4">4 × 4</option>
-            <option value="5">5 × 5</option>
-            <option value="6">6 × 6</option>
-          </select>
-        </div>
-        <div class="campo">
-          <label for="tblSeparacion">Separación entre tablas (cm)</label>
-          <input type="number" id="tblSeparacion" min="0" step="0.1" value="0.5">
-        </div>
+        <div class="campo"><label for="tblFormato">Formato de la cuadrícula</label><select id="tblFormato"><option value="3">3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option></select></div>
+        <div class="campo"><label for="tblSeparacion">Separación entre tablas (cm)</label><input type="number" id="tblSeparacion" min="0" step="0.1" value="0.5"></div>
       </div>
       <div class="grupo-campos">
-        <div class="campo">
-          <label for="tblForma">Forma de las figuras</label>
-          <select id="tblForma">
-            <option value="cuadrado">Cuadrado</option>
-            <option value="circulo">Círculo</option>
-            <option value="triangulo">Triángulo</option>
-            <option value="rectangulo">Rectángulo vertical</option>
-            <option value="aleatoria">Aleatoria</option>
-          </select>
-        </div>
-        <div class="campo">
-          <label for="tblColorFigura">Color de las figuras</label>
-          <select id="tblColorFigura">
-            <option value="#222222">Negro</option>
-            <option value="#ff3b30">Rojo</option>
-            <option value="#007aff">Azul</option>
-            <option value="#34c759">Verde</option>
-            <option value="#ff9500">Naranja</option>
-            <option value="#af52de">Morado</option>
-            <option value="aleatorio">Aleatorio</option>
-          </select>
-        </div>
+        <div class="campo"><label for="tblFondo">Tipo de fondo</label><select id="tblFondo"><option value="color">Color sólido</option><option value="degradado">Degradado</option><option value="neon">Neón</option><option value="textura">Textura</option><option value="imagen">Imagen personalizada</option></select></div>
+        <div class="campo"><label for="tblColorFondo">Color de fondo</label><input type="color" id="tblColorFondo" value="#ffffff"></div>
       </div>
-      <div class="grupo-campos">
-        <div class="campo">
-          <label for="tblFondo">Tipo de fondo</label>
-          <select id="tblFondo">
-            <option value="color">Color sólido</option>
-            <option value="degradado">Degradado</option>
-            <option value="neon">Neón</option>
-            <option value="textura">Textura</option>
-            <option value="imagen">Imagen personalizada</option>
-          </select>
-        </div>
-        <div class="campo">
-          <label for="tblColorFondo">Color de fondo</label>
-          <input type="color" id="tblColorFondo" value="#ffffff">
-        </div>
-      </div>
-      <div class="campo">
-        <label for="tblFondoImagen">Seleccionar imagen de fondo (opcional)</label>
-        <input type="file" id="tblFondoImagen" accept="image/*">
-      </div>
-      <div class="nota">Las tablas se generan con figuras aleatorias dentro de la cuadrícula. El PDF se acomoda automáticamente en hojas tamaño carta, respetando las medidas y un margen de 0.5 cm.</div>
+      <div class="campo"><label for="tblFondoImagen">Imagen de fondo opcional</label><input type="file" id="tblFondoImagen" accept="image/*"></div>
+      <div class="nota">Cada tabla utiliza cartas distintas seleccionadas de las imágenes 1.jpg a 54.jpg. Las tablas se acomodan automáticamente en hojas tamaño carta, con margen de 0.5 cm.</div>
       <button type="button" id="tblGenerar">Generar tablas</button>
       <button type="button" id="tblDescargar" class="boton-secundario" disabled>Descargar PDF de tablas</button>
       <p id="tblMensaje" class="estado" role="status" aria-live="polite"></p>
@@ -103,57 +48,31 @@
     </section>
 
     <section id="panelLaminas" class="panel panel-generador" hidden>
-      <h2>Generador de láminas de 54 cartas</h2>
-      <div class="campo">
-        <label for="lamCantidad">Número de láminas</label>
-        <input type="number" id="lamCantidad" min="1" step="1" value="1">
-      </div>
+      <h2>Generador de láminas</h2>
+      <div class="campo"><label for="lamCantidad">Número de láminas</label><input type="number" id="lamCantidad" min="1" step="1" value="1"></div>
       <div class="grupo-campos">
-        <div class="campo">
-          <label for="lamAncho">Ancho de cada lámina (cm)</label>
-          <input type="number" id="lamAncho" min="1" step="0.1" value="15">
-        </div>
-        <div class="campo">
-          <label for="lamAlto">Alto de cada lámina (cm)</label>
-          <input type="number" id="lamAlto" min="1" step="0.1" value="8">
-        </div>
+        <div class="campo"><label for="lamAncho">Ancho de cada lámina (cm)</label><input type="number" id="lamAncho" min="1" step="0.1" value="15"></div>
+        <div class="campo"><label for="lamAlto">Alto de cada lámina (cm)</label><input type="number" id="lamAlto" min="1" step="0.1" value="8"></div>
       </div>
-      <div class="campo">
-        <label for="lamOrientacion">Orientación de la hoja</label>
-        <select id="lamOrientacion">
-          <option value="auto">Automática (acomoda más láminas)</option>
-          <option value="portrait">Vertical</option>
-          <option value="landscape">Horizontal</option>
-        </select>
-      </div>
-      <div class="campo">
-        <label for="lamGrid">Distribución de las 54 cartas</label>
-        <select id="lamGrid">
-          <option value="9x6">9 columnas × 6 filas</option>
-          <option value="6x9">6 columnas × 9 filas</option>
-        </select>
-      </div>
-      <div class="nota"><strong>Separaciones:</strong> margen exterior de 3 mm y espacio de 3 mm entre láminas. Las imágenes deben llamarse <code>1.jpg</code> hasta <code>54.jpg</code> y estar junto a este archivo, sin carpeta adicional.</div>
+      <div class="campo"><label for="lamOrientacion">Orientación de la hoja</label><select id="lamOrientacion"><option value="auto">Automática (acomoda más láminas)</option><option value="portrait">Vertical</option><option value="landscape">Horizontal</option></select></div>
+      <div class="nota">Este generador utiliza únicamente <code>plantilla.jpg</code> como imagen completa de cada lámina. No utiliza las 54 imágenes individuales.</div>
       <button type="button" id="lamPDF">Generar PDF de láminas</button>
       <p id="lamEstado" class="estado" role="status" aria-live="polite"></p>
     </section>
 
-    <footer><p>Coloca las imágenes <code>1.jpg</code> a <code>54.jpg</code> directamente junto a este archivo HTML y los archivos JavaScript.</p></footer>
+    <footer><p>SPRYOTZ · Generador de Lotería</p></footer>
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="script.js"></script>
-  <script src="plantilla.js"></script>
+  <script src="./script.js"></script>
+  <script src="./plantilla.js"></script>
   <script>
     document.querySelectorAll('.pestana').forEach((boton) => {
       boton.addEventListener('click', () => {
-        document.querySelectorAll('.pestana').forEach((b) => {
-          b.classList.remove('activa');
-          b.setAttribute('aria-selected', 'false');
-        });
+        document.querySelectorAll('.pestana').forEach((b) => { b.classList.remove('activa'); b.setAttribute('aria-selected', 'false'); });
         boton.classList.add('activa');
         boton.setAttribute('aria-selected', 'true');
-        document.querySelectorAll('.panel-generador').forEach((panel) => panel.hidden = true);
+        document.querySelectorAll('.panel-generador').forEach((panel) => { panel.hidden = true; });
         document.getElementById(boton.dataset.panel).hidden = false;
       });
     });
