@@ -1,167 +1,247 @@
+/* ===== Reset y base ===== */
 * {
   box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
 :root {
-  color-scheme: light;
-  font-family: Arial, Helvetica, sans-serif;
-  color: #243126;
-  background: #eef4e8;
+  --azul: #2563eb;
+  --azul-oscuro: #1d4ed8;
+  --rojo: #ef4444;
+  --rojo-oscuro: #dc2626;
+  --gris-fondo: #f1f5f9;
+  --blanco: #ffffff;
+  --texto: #1e293b;
+  --texto-suave: #64748b;
+  --borde: #e2e8f0;
+  --sombra: 0 10px 40px rgba(15, 23, 42, 0.08);
 }
 
 body {
-  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--gris-fondo);
+  color: var(--texto);
   min-height: 100vh;
-  padding: 32px 16px;
-  background:
-    radial-gradient(circle at top left, rgba(255, 220, 112, 0.28), transparent 32rem),
-    #eef4e8;
+  padding: 24px 12px;
+  line-height: 1.45;
 }
 
-.contenedor {
-  width: min(100%, 720px);
+/* ===== Contenedor principal ===== */
+.app {
+  max-width: 460px;
   margin: 0 auto;
 }
 
-.encabezado {
+.card {
+  background: var(--blanco);
+  border-radius: 20px;
+  box-shadow: var(--sombra);
+  padding: 28px 22px 20px;
+  overflow: hidden;
+}
+
+/* ===== Header ===== */
+.header {
   text-align: center;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
-.etiqueta {
-  margin: 0 0 8px;
-  color: #55834b;
-  font-size: 0.76rem;
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.logo-icon {
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.header h1 {
+  font-size: 1.55rem;
   font-weight: 800;
-  letter-spacing: 0.16em;
+  color: var(--texto);
+  letter-spacing: -0.02em;
 }
 
-h1 {
-  margin: 0;
-  color: #245b36;
-  font-size: clamp(2rem, 6vw, 3rem);
+.subtitle {
+  font-size: 0.78rem;
+  color: var(--texto-suave);
+  margin-top: 2px;
 }
 
-.descripcion {
-  margin: 10px 0 0;
-  color: #5d6c5d;
+/* ===== Selector de modos ===== */
+.modos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 22px;
+  background: #f1f5f9;
+  padding: 5px;
+  border-radius: 12px;
 }
 
-.panel {
-  padding: clamp(20px, 5vw, 36px);
-  background: #fffdf6;
-  border: 1px solid #dce7d6;
-  border-radius: 18px;
-  box-shadow: 0 14px 38px rgba(36, 74, 43, 0.10);
+.modo-btn {
+  height: 40px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+  cursor: pointer;
+  transition: all 0.15s;
 }
 
-h2 {
-  margin: 0 0 22px;
-  color: #315f3b;
-  font-size: 1.35rem;
+.modo-btn.activo {
+  background: white;
+  color: var(--azul);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.modo-btn:hover:not(.activo) {
+  color: var(--texto);
+}
+
+/* ===== Formulario ===== */
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.formulario.oculto {
+  display: none;
 }
 
 .campo {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 18px;
+  gap: 6px;
 }
 
-.grupo-campos {
+.campo label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--texto);
+}
+
+.campo input[type="number"],
+.campo select {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--borde);
+  border-radius: 10px;
+  font-size: 0.95rem;
+  background: #f8fafc;
+  color: var(--texto);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.campo input:focus,
+.campo select:focus {
+  outline: none;
+  border-color: var(--azul);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  background: #fff;
+}
+
+.fila {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: 12px;
 }
 
-label {
-  font-weight: 700;
-  font-size: 0.94rem;
+/* Checkbox */
+.campo.checkbox label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+  cursor: pointer;
 }
 
-input,
-select {
-  width: 100%;
-  min-height: 46px;
-  padding: 10px 12px;
-  color: #243126;
-  background: #fff;
-  border: 1px solid #cbd8c7;
-  border-radius: 9px;
-  font: inherit;
+.campo.checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--azul);
 }
 
-input:focus,
-select:focus {
-  outline: 3px solid rgba(85, 131, 75, 0.18);
-  border-color: #55834b;
+/* Notas */
+.nota-info {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.88rem;
+  color: #1e40af;
+  line-height: 1.4;
 }
 
 .nota {
-  margin: 4px 0 20px;
-  padding: 12px 14px;
-  color: #496047;
-  background: #edf5e8;
-  border-left: 4px solid #76a65e;
-  border-radius: 7px;
+  background: #f8fafc;
+  border-left: 4px solid #94a3b8;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+}
+
+/* ===== Sección de cartas fijas ===== */
+.seccion-fijas {
+  background: #f8fafc;
+  border: 1.5px solid var(--borde);
+  border-radius: 14px;
+  padding: 16px;
+  margin: 4px 0;
+}
+
+.seccion-titulo {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.seccion-titulo .icono-fija {
+  font-size: 1.2rem;
+  margin-top: 2px;
+}
+
+.seccion-titulo strong {
   font-size: 0.9rem;
-  line-height: 1.5;
+  display: block;
 }
 
-button {
-  width: 100%;
-  min-height: 50px;
-  border: 0;
+.seccion-titulo p {
+  font-size: 0.78rem;
+  color: var(--texto-suave);
+  margin-top: 2px;
+}
+
+.grilla-fijas {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  background: #e2e8f0;
+  padding: 10px;
   border-radius: 10px;
-  color: #fff;
-  background: #287341;
-  font-size: 1rem;
-  font-weight: 800;
+}
+
+.celda-fija {
+  aspect-ratio: 1;
+  background: #fff;
+  border: 1.5px dashed #94a3b8;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  color: #64748b;
   cursor: pointer;
-  transition: background 0.2s, transform 0.2s;
-}
-
-button:hover {
-  background: #1f5d34;
-}
-
-button:active {
-  transform: translateY(1px);
-}
-
-button:disabled {
-  opacity: 0.65;
-  cursor: wait;
-}
-
-.estado {
-  min-height: 1.4em;
-  margin: 14px 0 0;
-  color: #496047;
-  text-align: center;
-  font-size: 0.92rem;
-}
-
-footer {
-  margin-top: 18px;
-  color: #687668;
-  text-align: center;
-  font-size: 0.84rem;
-}
-
-code {
-  padding: 2px 5px;
-  background: #e4ecdf;
-  border-radius: 4px;
-}
-
-@media (max-width: 520px) {
-  body {
-    padding: 22px 12px;
-  }
-
-  .grupo-campos {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-}
+  transition: all 0.15s;
+  overflow: hidden;
+  posit
+... 
