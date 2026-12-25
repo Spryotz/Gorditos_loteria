@@ -271,8 +271,9 @@ function descargarPDFTablas() {
 
   const gridSize = parseInt(document.getElementById("grid")?.value || "4", 10);
   const cantidad = Math.min(100, Math.max(1, parseInt(document.getElementById("cantidad")?.value || "10", 10)));
-  const anchoCm = parseFloat(document.getElementById("ancho")?.value || "6");
-  const altoCm = parseFloat(document.getElementById("alto")?.value || "6");
+  const anchoCm = Math.max(1, parseFloat(document.getElementById("ancho")?.value || "6"));
+  const altoCm = Math.max(1, parseFloat(document.getElementById("alto")?.value || "6"));
+  const separacionCm = Math.max(0, parseFloat(document.getElementById("separacion")?.value || "0.5"));
   const contornos = Boolean(document.getElementById("contornos")?.checked);
   const estiloFondo = document.getElementById("fondo")?.value || "blanco";
   const totalCeldas = gridSize * gridSize;
@@ -299,14 +300,61 @@ function descargarPDFTablas() {
   };
   const rgb = coloresFondo[estiloFondo] || [255, 255, 255];
 
+  const cellW = anchoCm * 10;
+  const cellH = altoCm * 10;
+  const gapMm = separacionCm * 10;
+  const tablaW = gridSize * cellW;
+  const tablaH = gridSize * cellH;
+  const labelOffsetMm = 5;
+  const slotH = tablaH + labelOffsetMm;
+
+  const margenX = 10;
+  const margenTop = 10;
+  const margenBottom = 10;
+
   const doc = new jsPDFClass({ orientation: "portrait", unit: "mm", format: "letter" });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
+  const usableW = pageW - margenX * 2;
+  const usableH = pageH - margenTop - margenBottom;
 
-  for (let t = 0; t < cantidad; t++) {
-    if (t > 0) doc.addPage();
+  const colsPorPagina = Math.max(1, Math.floor((usableW + gapMm) / (tablaW + gapMm)));
+  const filasPorPagina = Math.max(1, Math.floor((usableH + gapMm) / (slotH + gapMm)));
+  const tablasPorPagina = colsPorPagina * filasPorPagina;
+
+  const pintarFondoPagina = () => {
     doc.setFillColor(rgb[0], rgb[1], rgb[2]);
     doc.rect(0, 0, pageW, pageH, "F");
+  };
+
+  pintarFondoPagina();
+  let paginasUsadas = 1;
+
+  for (let t = 0; t < cantidad; t++) {
+    const slotEnPagina = t % tablasPorPagina;
+    if (t > 0 && slotEnPagina === 0) {
+      doc.addPage();
+      pintarFondoPagina();
+      paginasUsadas++;
+    }
+
+    const colSlot = slotEnPagina % colsPorPagina;
+    const filaSlot = Math.floor(slotEnPagina / colsPorPagina);
+
+    const restantesEnPagina = Math.min(tablasPorPagina, cantidad - (t - slotEnPagina));
+    const filasEnEstaPagina = Math.ceil(restantesEnPagina / colsPorPagina);
+    const tablasEnEstaFila = Math.min(
+      colsPorPagina,
+      Math.max(1, restantesEnPagina - filaSlot * colsPorPagina)
+    );
+
+    const totalBloqueW = tablasEnEstaFila * tablaW + (tablasEnEstaFila - 1) * gapMm;
+    const totalBloqueH = filasEnEstaPagina * slotH + (filasEnEstaPagina - 1) * gapMm;
+    const inicioBloqueX = margenX + Math.max(0, (usableW - totalBloqueW) / 2);
+    const inicioBloqueY = margenTop + Math.max(0, (usableH - totalBloqueH) / 2);
+
+    const startX = inicioBloqueX + colSlot * (tablaW + gapMm);
+    const startY = inicioBloqueY + filaSlot * (slotH + gapMm) + labelOffsetMm;
 
     const mezcladas = mezclar(disponibles);
     const celdas = new Array(totalCeldas).fill(null);
@@ -329,16 +377,9 @@ function descargarPDFTablas() {
       }
     }
 
-    const totalW = Math.min(pageW - 24, gridSize * anchoCm * 10);
-    const totalH = Math.min(pageH - 36, gridSize * altoCm * 10);
-    const cellW = totalW / gridSize;
-    const cellH = totalH / gridSize;
-    const startX = (pageW - totalW) / 2;
-    const startY = 20;
-
-    doc.setFontSize(12);
+    doc.setFontSize(9);
     doc.setTextColor(30, 41, 59);
-    doc.text(`Tabla #${t + 1}`, startX, 14);
+    doc.text(`Tabla #${t + 1}`, startX, startY - 1.5);
 
     celdas.forEach((carta, cIdx) => {
       const r = Math.floor(cIdx / gridSize);
@@ -346,38 +387,55 @@ function descargarPDFTablas() {
       const x = startX + c * cellW;
       const y = startY + r * cellH;
 
-      if (contornos) {
-        doc.setDrawColor(30, 41, 59);
-        doc.rect(x, y, cellW, cellH);
-      }
-
       const imgPDF = obtenerSrcParaPDF(carta);
       if (imgPDF) {
         try {
-          doc.addImage(imgPDF.dataUrl, imgPDF.formato, x + 1, y + 1, cellW - 2, cellH - 2);
+          doc.addImage(imgPDF.dataUrl, imgPDF.formato, x, y, cellW, cellH);
         } catch (_) {
-          doc.setFontSize(8);
-          doc.text(`#${carta.id} ${carta.nombre}`, x + 2, y + cellH / 2);
+          doc.setFontSize(7);
+          doc.text(`#${carta.id} ${carta.nombre}`, x + 1.5, y + cellH / 2);
         }
       } else {
-        doc.setFontSize(8);
-        doc.text(`#${carta.id}`, x + 2, y + 6);
-        doc.text(carta.nombre.slice(0, 14), x + 2, y + cellH / 2);
+        doc.setFontSize(7);
+        doc.text(`#${carta.id}`, x + 1.5, y + 4);
+        doc.text(carta.nombre.slice(0, 14), x + 1.5, y + cellH / 2);
+      }
+
+      if (contornos) {
+        doc.setDrawColor(30, 41, 59);
+        doc.rect(x, y, cellW, cellH);
       }
     });
   }
 
   doc.save("loteria_tablas.pdf");
-  setEstado(`PDF descargado con ${cantidad} tablas.`);
+  setEstado(`PDF descargado: ${cantidad} tablas en ${paginasUsadas} página(s) (${anchoCm}×${altoCm} cm, sep. ${separacionCm} cm).`);
 }
 
 /*****************************************************
- * LÁMINAS DE BARAJA (9x6 = 54 CARTAS) – HORIZONTAL
+ * PLANTILLA / LÁMINA (plantilla.jpg) – HORIZONTAL
  *****************************************************/
-const PALETA_LAMINA = [
-  "#16a34a", "#dc2626", "#0ea5e9", "#eab308", "#2563eb",
-  "#ec4899", "#0284c7", "#ef4444", "#15803d"
+let plantillaCargada = null; // { img, src }
+const RUTAS_PLANTILLA = [
+  "plantilla.jpg",
+  "plantilla.jpeg",
+  "plantilla.png",
+  "imagenes/plantilla.jpg",
+  "Imagenes/plantilla.jpg",
+  "img/plantilla.jpg"
 ];
+
+async function cargarPlantilla() {
+  if (plantillaCargada) return plantillaCargada;
+  for (const ruta of RUTAS_PLANTILLA) {
+    const res = await probarImagen(ruta);
+    if (res) {
+      plantillaCargada = { img: res.img, src: res.src };
+      return plantillaCargada;
+    }
+  }
+  return null;
+}
 
 function obtenerDimensionesLaminaCm() {
   const tam = document.getElementById("tamanoLamina")?.value || "carta";
@@ -398,7 +456,6 @@ function renderizarLaminaCanvas() {
 
   const { anchoCm, altoCm } = obtenerDimensionesLaminaCm();
   const estilo = document.getElementById("estiloLamina")?.value || "clasico";
-  const mostrarTexto = Boolean(document.getElementById("mostrarNumerosLamina")?.checked);
 
   const pxPerCm = 68;
   const width = Math.round(anchoCm * pxPerCm);
@@ -410,75 +467,33 @@ function renderizarLaminaCanvas() {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, height);
 
-  const cols = 9;
-  const rows = 6;
-  const pad = Math.round(Math.min(width, height) * 0.015);
-  const cellW = (width - pad * 2) / cols;
-  const cellH = (height - pad * 2) / rows;
-  const pool = construirPoolCartas();
+  if (plantillaCargada && plantillaCargada.img && plantillaCargada.img.naturalWidth > 0) {
+    const pad = Math.round(Math.min(width, height) * 0.015);
+    const boxW = width - pad * 2;
+    const boxH = height - pad * 2;
+    const ratio = Math.min(boxW / plantillaCargada.img.naturalWidth, boxH / plantillaCargada.img.naturalHeight);
+    const drawW = plantillaCargada.img.naturalWidth * ratio;
+    const drawH = plantillaCargada.img.naturalHeight * ratio;
+    const drawX = (width - drawW) / 2;
+    const drawY = (height - drawH) / 2;
 
-  for (let i = 0; i < 54; i++) {
-    const id = i + 1;
-    const r = Math.floor(i / cols);
-    const c = i % cols;
-    const x = pad + c * cellW;
-    const y = pad + r * cellH;
+    ctx.drawImage(plantillaCargada.img, drawX, drawY, drawW, drawH);
 
-    const bgColor = estilo === "clasico"
-      ? PALETA_LAMINA[(r * 3 + c) % PALETA_LAMINA.length]
-      : "#f8fafc";
-
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(x, y, cellW, cellH);
-
-    const carta = pool.find(item => item.id === id) || {
-      id,
-      nombre: NOMBRES_CARTAS[i],
-      img: null,
-      src: null
-    };
-
-    const bannerH = mostrarTexto ? Math.max(18, cellH * 0.16) : 0;
-    const imgPad = Math.max(3, Math.min(cellW, cellH) * 0.04);
-    const imgX = x + imgPad;
-    const imgY = y + imgPad;
-    const imgW = Math.max(10, cellW - imgPad * 2);
-    const imgH = Math.max(10, cellH - bannerH - imgPad * 1.6);
-
-    if (carta.img && carta.img.complete && carta.img.naturalWidth > 0) {
-      const ratio = Math.min(imgW / carta.img.naturalWidth, imgH / carta.img.naturalHeight);
-      const drawW = carta.img.naturalWidth * ratio;
-      const drawH = carta.img.naturalHeight * ratio;
-      ctx.drawImage(carta.img, imgX + (imgW - drawW) / 2, imgY + (imgH - drawH) / 2, drawW, drawH);
-    } else {
-      ctx.fillStyle = "rgba(255,255,255,0.85)";
-      ctx.fillRect(imgX, imgY, imgW, imgH);
-      ctx.fillStyle = "#0f172a";
-      ctx.font = `bold ${Math.max(12, Math.round(cellH * 0.14))}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(`#${id}`, imgX + imgW / 2, imgY + imgH / 2);
+    if (estilo === "limpio") {
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = Math.max(2, width * 0.002);
+      ctx.strokeRect(drawX, drawY, drawW, drawH);
     }
-
-    if (mostrarTexto) {
-      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-      ctx.font = `bold ${Math.max(11, Math.round(cellH * 0.11))}px sans-serif`;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "top";
-      ctx.fillText(String(id), x + 5, y + 3);
-
-      ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
-      ctx.fillRect(x, y + cellH - bannerH, cellW, bannerH);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `bold ${Math.max(9, Math.round(bannerH * 0.56))}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(carta.nombre.toUpperCase(), x + cellW / 2, y + cellH - bannerH / 2, cellW - 6);
-    }
-
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = Math.max(1.5, width * 0.0018);
-    ctx.strokeRect(x, y, cellW, cellH);
+  } else {
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = "#334155";
+    ctx.font = `bold ${Math.max(18, Math.round(height * 0.045))}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("No se encontró plantilla.jpg", width / 2, height / 2 - 18);
+    ctx.font = `${Math.max(13, Math.round(height * 0.03))}px sans-serif`;
+    ctx.fillText("Sube plantilla.jpg a la raíz o selecciónala arriba.", width / 2, height / 2 + 18);
   }
 
   wrap?.classList.remove("oculto");
@@ -490,17 +505,21 @@ function descargarImagenLamina() {
   if (!canvas) return;
   const { label } = obtenerDimensionesLaminaCm();
   const link = document.createElement("a");
-  link.download = `lamina_loteria_54_${label.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.png`;
+  link.download = `lamina_plantilla_${label.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.png`;
   link.href = canvas.toDataURL("image/png");
   link.click();
-  setEstado(`Lámina PNG descargada (${label}, horizontal).`);
+  setEstado(`Lámina PNG descargada con plantilla.jpg (${label}, horizontal).`);
 }
 
-function descargarPDFLamina() {
+async function descargarPDFLamina() {
   const jsPDFClass = obtenerJsPDF();
   if (!jsPDFClass) {
     setEstado("No se cargó la librería jsPDF. Revisa tu conexión a internet.");
     return;
+  }
+
+  if (!plantillaCargada) {
+    await cargarPlantilla();
   }
 
   const { anchoCm, altoCm, label } = obtenerDimensionesLaminaCm();
@@ -513,12 +532,27 @@ function descargarPDFLamina() {
     format: [widthMm, heightMm]
   });
 
-  const canvas = renderizarLaminaCanvas();
-  if (canvas) {
-    doc.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, widthMm, heightMm);
+  if (plantillaCargada && plantillaCargada.src && plantillaCargada.src.startsWith("data:image/")) {
+    const formato = plantillaCargada.src.includes("png") ? "PNG" : "JPEG";
+    const padMm = 3;
+    const maxW = widthMm - padMm * 2;
+    const maxH = heightMm - padMm * 2;
+    const natW = plantillaCargada.img?.naturalWidth || widthMm;
+    const natH = plantillaCargada.img?.naturalHeight || heightMm;
+    const ratio = Math.min(maxW / natW, maxH / natH);
+    const drawW = natW * ratio;
+    const drawH = natH * ratio;
+    const drawX = (widthMm - drawW) / 2;
+    const drawY = (heightMm - drawH) / 2;
+    doc.addImage(plantillaCargada.src, formato, drawX, drawY, drawW, drawH);
+  } else {
+    const canvas = renderizarLaminaCanvas();
+    if (canvas) {
+      doc.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, widthMm, heightMm);
+    }
   }
 
-  doc.save(`lamina_loteria_54_${label.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.pdf`);
+  doc.save(`lamina_plantilla_${label.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.pdf`);
   setEstado(`Lámina PDF horizontal descargada (${label}).`);
 }
 
@@ -540,8 +574,32 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   document.getElementById("inputImagenesLamina")?.addEventListener("change", async e => {
-    const total = await cargarImagenesDesdeInput(e.target.files);
-    setEstado(`Imágenes cargadas: ${total}/${NOMBRES_CARTAS.length}.`);
+    const files = Array.from(e.target.files || []);
+    const plantillaFile = files.find(f => /^plantilla\./i.test(f.name));
+    if (plantillaFile) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(plantillaFile);
+      });
+      const img = await new Promise(resolve => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => resolve(null);
+        el.src = dataUrl;
+      });
+      if (img) {
+        plantillaCargada = { img, src: dataUrl };
+      }
+    }
+    const cartaFiles = files.filter(f => !/^plantilla\./i.test(f.name));
+    if (cartaFiles.length > 0) {
+      const total = await cargarImagenesDesdeInput(cartaFiles);
+      setEstado(`Imágenes cargadas: ${total}/${NOMBRES_CARTAS.length}${plantillaCargada ? " + plantilla.jpg" : ""}.`);
+    } else if (plantillaCargada) {
+      setEstado("plantilla.jpg cargada para el modo Lámina.");
+    }
     renderizarLaminaCanvas();
   });
 
@@ -569,11 +627,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     descargarImagenLamina();
   });
 
-  document.getElementById("btnGenerarPlantilla")?.addEventListener("click", () => {
-    descargarPDFLamina();
+  document.getElementById("btnGenerarPlantilla")?.addEventListener("click", async () => {
+    await descargarPDFLamina();
   });
 
-  setEstado("Buscando imágenes (1.jpg..54.jpg)...");
+  setEstado("Buscando plantilla.jpg e imágenes (1.jpg..54.jpg)...");
+  await cargarPlantilla();
   const encontradas = await cargarImagenesDesdeCarpeta();
   if (encontradas > 0) {
     setEstado(`Imágenes detectadas: ${encontradas}/${NOMBRES_CARTAS.length}.`);
