@@ -31,10 +31,16 @@ function normalizarNombre(texto) {
 function construirRutasCarta(id, nombre) {
   const slug = normalizarNombre(nombre);
   const rutas = [];
+  // Prioridad directa para 1.jpg .. 54.jpg en /imagenes/ y en la raíz del repo
+  for (const carpeta of CARPETAS_POSIBLES) {
+    rutas.push(`${carpeta}/${id}.jpg`);
+  }
+  rutas.push(`${id}.jpg`);
+
   for (const carpeta of CARPETAS_POSIBLES) {
     for (const ext of EXTENSIONES_POSIBLES) {
-      rutas.push(`${carpeta}/${id}_${slug}.${ext}`);
       rutas.push(`${carpeta}/${id}.${ext}`);
+      rutas.push(`${carpeta}/${id}_${slug}.${ext}`);
       rutas.push(`${carpeta}/${slug}.${ext}`);
     }
   }
@@ -64,28 +70,48 @@ function mezclar(arr) {
   return copia;
 }
 
-function probarImagen(src) {
-  return new Promise(resolve => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => resolve({ img, src });
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
+async function probarImagen(src) {
+  try {
+    const resp = await fetch(src, { cache: "no-store" });
+    if (!resp.ok) return null;
+    const blob = await resp.blob();
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    const img = await new Promise(resolve => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => resolve(null);
+      el.src = dataUrl;
+    });
+    if (!img) return null;
+    return { img, src: dataUrl };
+  } catch (_) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => resolve({ img, src });
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
 }
 
 async function cargarImagenesDesdeCarpeta() {
-  const resultados = await Promise.all(
-    RUTAS_IMAGENES.map(async carta => {
-      for (const ruta of carta.rutas) {
-        const res = await probarImagen(ruta);
-        if (res) {
-          return { id: carta.id, nombre: carta.nombre, img: res.img, src: res.src };
-        }
+  const resultados = [];
+  for (const carta of RUTAS_IMAGENES) {
+    let encontrada = null;
+    for (const ruta of carta.rutas) {
+      const res = await probarImagen(ruta);
+      if (res) {
+        encontrada = { id: carta.id, nombre: carta.nombre, img: res.img, src: res.src };
+        break;
       }
-      return null;
-    })
-  );
+    }
+    resultados.push(encontrada);
+  }
 
   const encontradas = resultados.filter(Boolean);
   if (encontradas.length > 0) {
