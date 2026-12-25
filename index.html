@@ -3,79 +3,173 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#245b36">
-  <title>Spryotz | Generador de Lotería</title>
-  <link rel="stylesheet" href="./style.css">
+  <title>Lotería PRO</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- jsPDF para generar PDF en el navegador -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 </head>
 <body>
-  <main class="contenedor">
-    <header class="encabezado">
-      <p class="etiqueta">SPRYOTZ</p>
-      <h1>Generador de Lotería</h1>
-      <p class="descripcion">Crea tablas con las 54 cartas o láminas a partir de tu plantilla.</p>
-    </header>
+  <div class="app">
+    <div class="card">
+      <!-- Header -->
+      <header class="header">
+        <div class="logo">
+          <span class="logo-icon">🎲</span>
+          <h1>Lotería PRO</h1>
+        </div>
+        <p class="subtitle">Generador comercial con posicionamiento inteligente</p>
+      </header>
 
-    <nav class="pestanas" aria-label="Tipo de generador">
-      <button type="button" class="pestana activa" data-panel="panelTablas" aria-selected="true">Tablas de lotería</button>
-      <button type="button" class="pestana" data-panel="panelLaminas" aria-selected="false">Láminas</button>
-    </nav>
-
-    <section id="panelTablas" class="panel panel-generador">
-      <h2>Generador de tablas</h2>
+      <!-- Selector principal (sin Pocitos) -->
       <div class="campo">
-        <label for="tblCantidad">Número de tablas (1 a 100)</label>
-        <input type="number" id="tblCantidad" min="1" max="100" step="1" value="10">
+        <label for="tipoLoteria">¿Qué tipo de lotería deseas buscar?</label>
+        <select id="tipoLoteria">
+          <option value="tradicional" selected>Lotería Oficial Tradicional</option>
+          <option value="lamina">Láminas de Baraja (54 Cartas en orden)</option>
+        </select>
       </div>
-      <div class="grupo-campos">
-        <div class="campo"><label for="tblAncho">Ancho de cada tabla (cm)</label><input type="number" id="tblAncho" min="1" max="100" step="0.1" value="10"></div>
-        <div class="campo"><label for="tblAlto">Alto de cada tabla (cm)</label><input type="number" id="tblAlto" min="1" max="100" step="0.1" value="15"></div>
-      </div>
-      <div class="grupo-campos">
-        <div class="campo"><label for="tblFormato">Formato de la cuadrícula</label><select id="tblFormato"><option value="3">3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option></select></div>
-        <div class="campo"><label for="tblSeparacion">Separación entre tablas (cm)</label><input type="number" id="tblSeparacion" min="0" step="0.1" value="0.5"></div>
-      </div>
-      <div class="grupo-campos">
-        <div class="campo"><label for="tblFondo">Tipo de fondo</label><select id="tblFondo"><option value="color">Color sólido</option><option value="degradado">Degradado</option><option value="neon">Neón</option><option value="textura">Textura</option><option value="imagen">Imagen personalizada</option></select></div>
-        <div class="campo"><label for="tblColorFondo">Color de fondo</label><input type="color" id="tblColorFondo" value="#ffffff"></div>
-      </div>
-      <div class="campo"><label for="tblFondoImagen">Imagen de fondo opcional</label><input type="file" id="tblFondoImagen" accept="image/*"></div>
-      <div class="nota">Cada tabla utiliza cartas distintas seleccionadas de las imágenes 1.jpg a 54.jpg. Las tablas se acomodan automáticamente en hojas tamaño carta, con margen de 0.5 cm.</div>
-      <button type="button" id="tblGenerar">Generar tablas</button>
-      <button type="button" id="tblDescargar" class="boton-secundario" disabled>Descargar PDF de tablas</button>
-      <p id="tblMensaje" class="estado" role="status" aria-live="polite"></p>
-      <h3>Vista previa</h3>
-      <div id="tblVistaPrevia" class="vista-previa"></div>
-    </section>
 
-    <section id="panelLaminas" class="panel panel-generador" hidden>
-      <h2>Generador de láminas</h2>
-      <div class="campo"><label for="lamCantidad">Número de láminas</label><input type="number" id="lamCantidad" min="1" step="1" value="1"></div>
-      <div class="grupo-campos">
-        <div class="campo"><label for="lamAncho">Ancho de cada lámina (cm)</label><input type="number" id="lamAncho" min="1" step="0.1" value="15"></div>
-        <div class="campo"><label for="lamAlto">Alto de cada lámina (cm)</label><input type="number" id="lamAlto" min="1" step="0.1" value="8"></div>
+      <!-- ===================== MODO TABLAS (TRADICIONAL) ===================== -->
+      <form id="formTablas" class="formulario">
+        <div class="campo">
+          <label for="cantidad">Cantidad de tablas (Máx. 100):</label>
+          <input type="number" id="cantidad" min="1" max="100" value="10">
+        </div>
+
+        <div class="campo">
+          <label for="ancho">Ancho deseado por pieza (cm):</label>
+          <input type="number" id="ancho" min="3" max="20" step="0.1" value="6">
+        </div>
+
+        <div class="campo">
+          <label for="alto">Alto deseado por pieza (cm):</label>
+          <input type="number" id="alto" min="3" max="25" step="0.1" value="6">
+        </div>
+
+        <div class="campo">
+          <label for="separacion">Separación externa entre tablas (cm):</label>
+          <input type="number" id="separacion" min="0" max="3" step="0.1" value="0.5">
+        </div>
+
+        <div class="campo">
+          <label for="grid">Tamaño de la cuadrícula:</label>
+          <select id="grid">
+            <option value="3">3x3</option>
+            <option value="4" selected>4x4 (Tradicional)</option>
+            <option value="5">5x5</option>
+            <option value="6">6x6</option>
+          </select>
+        </div>
+
+        <!-- Fijar Cartas en la Tabla -->
+        <div class="seccion-fijas">
+          <div class="seccion-titulo">
+            <span class="icono-fija">🎯</span>
+            <strong>Fijar Cartas en la Tabla (Opcional, Máx. 10):</strong>
+          </div>
+          <p class="seccion-subtitulo">Haz clic en una celda para clavar una carta obligatoria en esa posición.</p>
+          <div id="grillaFijas" class="grilla-fijas"></div>
+          <button type="button" id="btnLimpiarFijas" class="btn-limpiar">Limpiar cartas fijas</button>
+        </div>
+
+        <div class="campo">
+          <label for="forma">Forma de las celdas:</label>
+          <select id="forma">
+            <option value="cuadrado" selected>Cuadrado</option>
+            <option value="circulo">Círculo</option>
+            <option value="triangulo">Triángulo</option>
+            <option value="rectangulo">Rectángulo</option>
+          </select>
+        </div>
+
+        <div class="campo">
+          <label for="fondo">Estilo de fondo de la hoja:</label>
+          <select id="fondo">
+            <option value="blanco" selected>Blanco limpio</option>
+            <option value="crema">Crema suave</option>
+            <option value="verde">Verde claro</option>
+            <option value="papel">Papel antiguo</option>
+          </select>
+        </div>
+
+        <div class="campo checkbox">
+          <label>
+            <input type="checkbox" id="contornos" checked>
+            <span>Dibujar contornos de corte</span>
+          </label>
+        </div>
+
+        <button type="button" id="btnGenerarTablas" class="btn-principal">
+          Procesar y Descargar PDF
+        </button>
+      </form>
+
+      <!-- ===================== MODO LÁMINAS DE BARAJA ===================== -->
+      <div id="formLamina" class="formulario oculto">
+        <div class="campo">
+          <label for="tamanoLamina">Tamaño de la lámina / hoja (horizontal):</label>
+          <select id="tamanoLamina">
+            <option value="carta" selected>Carta horizontal (27.9 × 21.6 cm)</option>
+            <option value="oficio">Oficio / Legal horizontal (35.6 × 21.6 cm)</option>
+            <option value="tabloide">Tabloide / A3 horizontal (43.2 × 27.9 cm)</option>
+            <option value="personalizado">Personalizado (cm)</option>
+          </select>
+        </div>
+
+        <div id="camposLaminaPersonalizada" class="fila oculto">
+          <div class="campo">
+            <label for="laminaAnchoCm">Ancho (cm):</label>
+            <input type="number" id="laminaAnchoCm" min="15" max="120" step="0.5" value="35">
+          </div>
+          <div class="campo">
+            <label for="laminaAltoCm">Alto (cm):</label>
+            <input type="number" id="laminaAltoCm" min="10" max="90" step="0.5" value="22">
+          </div>
+        </div>
+
+        <div class="campo">
+          <label for="estiloLamina">Estilo de celdas de la lámina:</label>
+          <select id="estiloLamina">
+            <option value="clasico" selected>Clásico multicolor</option>
+            <option value="limpio">Limpio con borde oscuro</option>
+          </select>
+        </div>
+
+        <div class="campo checkbox">
+          <label>
+            <input type="checkbox" id="mostrarNumerosLamina" checked>
+            <span>Mostrar números (1–54) y nombres de carta</span>
+          </label>
+        </div>
+
+        <div class="campo">
+          <label for="inputImagenesLamina">Cargar imágenes manualmente (opcional):</label>
+          <input type="file" id="inputImagenesLamina" accept="image/*" multiple>
+        </div>
+
+        <button type="button" id="btnGenerarLaminaImg" class="btn-principal">
+          Generar y Descargar Imagen (PNG)
+        </button>
+
+        <button type="button" id="btnGenerarPlantilla" class="btn-secundario">
+          Procesar y Descargar PDF Horizontal
+        </button>
+
+        <div id="laminaPreviewWrap" class="lamina-preview-wrap oculto">
+          <h3>Vista previa de la lámina (horizontal)</h3>
+          <canvas id="canvasLamina" class="canvas-lamina"></canvas>
+        </div>
       </div>
-      <div class="campo"><label for="lamOrientacion">Orientación de la hoja</label><select id="lamOrientacion"><option value="auto">Automática (acomoda más láminas)</option><option value="portrait">Vertical</option><option value="landscape">Horizontal</option></select></div>
-      <div class="nota">Este generador utiliza únicamente <code>plantilla.jpg</code> como imagen completa de cada lámina. No utiliza las 54 imágenes individuales.</div>
-      <button type="button" id="lamPDF">Generar PDF de láminas</button>
-      <p id="lamEstado" class="estado" role="status" aria-live="polite"></p>
-    </section>
 
-    <footer><p>SPRYOTZ · Generador de Lotería</p></footer>
-  </main>
+      <!-- Mensaje de estado sutil -->
+      <p id="estado" class="estado-nota" aria-live="polite"></p>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="./script.js"></script>
-  <script src="./plantilla.js"></script>
-  <script>
-    document.querySelectorAll('.pestana').forEach((boton) => {
-      boton.addEventListener('click', () => {
-        document.querySelectorAll('.pestana').forEach((b) => { b.classList.remove('activa'); b.setAttribute('aria-selected', 'false'); });
-        boton.classList.add('activa');
-        boton.setAttribute('aria-selected', 'true');
-        document.querySelectorAll('.panel-generador').forEach((panel) => { panel.hidden = true; });
-        document.getElementById(boton.dataset.panel).hidden = false;
-      });
-    });
-  </script>
+      <footer class="footer-legal">
+        Uso comercial público limitado de manera estricta a un máximo de 100 piezas por ejecución.
+      </footer>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
 </body>
 </html>

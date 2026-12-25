@@ -1,129 +1,523 @@
-/* SPRYOTZ - Generador de tablas. Utiliza exclusivamente 1.jpg ... 54.jpg. */
-(() => {
-  'use strict';
-  const $ = (id) => document.getElementById(id);
-  const PX_CM = 100;
-  const MARGEN_CM = 0.5;
-  const estado = { cartas: [], tablas: [], config: null, fondoImagen: null };
+/*****************************************************
+ * Lotería PRO – Generador Comercial (Sin Pocitos)
+ *****************************************************/
 
-  function cargarImagen(src) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error(`No se pudo cargar ${src}. Verifica que el archivo exista en la raíz del repositorio.`));
-      img.src = new URL(src, document.baseURI).href;
-    });
-  }
-  async function cargarCartas() {
-    const lista = await Promise.all(Array.from({ length: 54 }, (_, i) => cargarImagen(`./${i + 1}.jpg`)));
-    estado.cartas = lista;
-  }
-  function config() {
-    const n = (id, d) => Number($(id).value || d);
-    return {
-      cantidad: Math.floor(n('tblCantidad', 1)), ancho: n('tblAncho', 10), alto: n('tblAlto', 15),
-      lado: Math.floor(n('tblFormato', 3)), separacion: Math.max(0, n('tblSeparacion', 0.5)),
-      fondo: $('tblFondo').value, color: $('tblColorFondo').value
-    };
-  }
-  function validar(c) {
-    if (!Number.isInteger(c.cantidad) || c.cantidad < 1 || c.cantidad > 100) throw new Error('La cantidad debe estar entre 1 y 100 tablas.');
-    if (!(c.ancho > 0 && c.alto > 0 && c.ancho <= 100 && c.alto <= 100)) throw new Error('Las medidas deben ser mayores que cero y no superar 100 cm.');
-    if (![3,4,5,6].includes(c.lado)) throw new Error('Selecciona una cuadrícula de 3×3, 4×4, 5×5 o 6×6.');
-  }
-  function mezclar(arr) {
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-    return a;
-  }
-  function pintarFondo(ctx, w, h, c) {
-    if (c.fondo === 'imagen' && estado.fondoImagen) { ctx.drawImage(estado.fondoImagen, 0, 0, w, h); return; }
-    if (c.fondo === 'neon' || c.fondo === 'degradado') {
-      const g = ctx.createLinearGradient(0, 0, w, h);
-      if (c.fondo === 'neon') { g.addColorStop(0, '#16002b'); g.addColorStop(.5, '#071b45'); g.addColorStop(1, '#3b003b'); }
-      else { g.addColorStop(0, c.color); g.addColorStop(1, '#ffffff'); }
-      ctx.fillStyle = g;
-    } else ctx.fillStyle = c.color;
-    ctx.fillRect(0, 0, w, h);
-    if (c.fondo === 'textura') {
-      ctx.save(); ctx.globalAlpha = .12; ctx.strokeStyle = '#555';
-      for (let x = -h; x < w + h; x += 35) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + h, h); ctx.stroke(); }
-      ctx.restore();
+const NOMBRES_CARTAS = [
+  "El Gallo", "El Diablo", "La Dama", "El Catrín", "El Paraguas",
+  "La Sirena", "La Escalera", "La Botella", "El Barril", "El Árbol",
+  "El Melón", "El Valiente", "El Gorrito", "La Muerte", "La Pera",
+  "La Bandera", "El Bandolón", "El Violoncello", "La Garza", "El Pájaro",
+  "La Mano", "La Bota", "La Luna", "El Cotorro", "El Borracho",
+  "El Negrito", "El Corazón", "La Sandía", "El Tambor", "El Camarón",
+  "Las Jaras", "El Músico", "La Araña", "El Soldado", "La Estrella",
+  "El Cazo", "El Mundo", "El Apache", "El Nopal", "El Alacrán",
+  "La Rosa", "La Calavera", "La Campana", "El Cantarito", "El Venado",
+  "El Sol", "La Corona", "La Chalupa", "El Pino", "El Pescado",
+  "La Palma", "La Maceta", "El Arpa", "La Rana"
+];
+
+const CARPETAS_POSIBLES = ["imagenes", "Imagenes", "img", "cartas"];
+const EXTENSIONES_POSIBLES = ["jpg", "jpeg", "png", "webp"];
+
+function normalizarNombre(texto) {
+  return texto
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+}
+
+function construirRutasCarta(id, nombre) {
+  const slug = normalizarNombre(nombre);
+  const rutas = [];
+  for (const carpeta of CARPETAS_POSIBLES) {
+    for (const ext of EXTENSIONES_POSIBLES) {
+      rutas.push(`${carpeta}/${id}_${slug}.${ext}`);
+      rutas.push(`${carpeta}/${id}.${ext}`);
+      rutas.push(`${carpeta}/${slug}.${ext}`);
     }
   }
-  function crearTabla(c) {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(c.ancho * PX_CM); canvas.height = Math.round(c.alto * PX_CM);
-    const ctx = canvas.getContext('2d');
-    pintarFondo(ctx, canvas.width, canvas.height, c);
-    const cartas = mezclar(estado.cartas).slice(0, c.lado * c.lado);
-    const cw = canvas.width / c.lado, ch = canvas.height / c.lado;
-    cartas.forEach((img, i) => {
-      const x = (i % c.lado) * cw, y = Math.floor(i / c.lado) * ch;
-      // Dibuja la imagen completa estirándola/ensanchándola al tamaño exacto de la celda
-      ctx.drawImage(img, x, y, cw, ch);
-    });
-    return canvas;
+  return rutas;
+}
+
+const RUTAS_IMAGENES = NOMBRES_CARTAS.map((nombre, i) => ({
+  id: i + 1,
+  nombre,
+  rutas: construirRutasCarta(i + 1, nombre)
+}));
+
+let imagenesCargadas = []; // [{id, nombre, img, src}]
+let cartasFijas = {};      // { "fila-col": idCarta }
+
+function setEstado(texto) {
+  const el = document.getElementById("estado");
+  if (el) el.textContent = texto;
+}
+
+function mezclar(arr) {
+  const copia = [...arr];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
   }
-  function vistaPrevia() {
-    const cont = $('tblVistaPrevia'); cont.innerHTML = '';
-    estado.tablas.slice(0, 12).forEach((tabla, i) => {
-      const caja = document.createElement('div'); caja.className = 'tabla-generada';
-      const img = document.createElement('img'); img.src = tabla.toDataURL('image/png'); img.alt = `Tabla ${i + 1}`; img.style.width = '100%'; img.style.height = 'auto';
-      const txt = document.createElement('small'); txt.textContent = `Tabla ${i + 1}`;
-      caja.append(img, txt); cont.appendChild(caja);
-    });
-    if (estado.tablas.length > 12) { const p = document.createElement('p'); p.textContent = `Vista previa de 12 de ${estado.tablas.length} tablas.`; cont.appendChild(p); }
-  }
-  async function generar() {
-    const btn = $('tblGenerar'); btn.disabled = true; $('tblMensaje').textContent = 'Cargando las 54 cartas...';
-    try {
-      const c = config(); validar(c);
-      if (!window.jspdf?.jsPDF) throw new Error('No se pudo cargar jsPDF. Comprueba tu conexión a internet.');
-      if (estado.cartas.length !== 54) await cargarCartas();
-      estado.tablas = Array.from({ length: c.cantidad }, () => crearTabla(c)); estado.config = c;
-      vistaPrevia(); $('tblDescargar').disabled = false;
-      $('tblMensaje').textContent = `Se generaron ${estado.tablas.length} tablas con imágenes de las 54 cartas.`;
-    } catch (e) { console.error(e); $('tblMensaje').textContent = e.message; alert(e.message); }
-    finally { btn.disabled = false; }
-  }
-  function acomodo(aw, ah, tw, th, gap) {
-    const cols = Math.floor((aw - 2*MARGEN_CM + gap) / (tw + gap));
-    const rows = Math.floor((ah - 2*MARGEN_CM + gap) / (th + gap));
-    return { cols: Math.max(0, cols), rows: Math.max(0, rows), total: Math.max(0, cols) * Math.max(0, rows) };
-  }
-  function descargar() {
-    try {
-      if (!estado.tablas.length) throw new Error('Primero genera las tablas.');
-      const c = estado.config, jsPDF = window.jspdf.jsPDF;
-      const v = acomodo(21.59, 27.94, c.ancho, c.alto, c.separacion);
-      const h = acomodo(27.94, 21.59, c.ancho, c.alto, c.separacion);
-      const orient = h.total > v.total ? 'landscape' : 'portrait', a = orient === 'landscape' ? h : v;
-      const pageW = orient === 'landscape' ? 27.94 : 21.59, pageH = orient === 'landscape' ? 21.59 : 27.94;
-      if (!a.total) throw new Error('Una tabla no cabe en una hoja carta. Reduce sus medidas.');
-      const doc = new jsPDF({ orientation: orient, unit: 'cm', format: 'letter' });
-      const pages = Math.ceil(estado.tablas.length / a.total);
-      for (let p = 0; p < pages; p++) {
-        if (p) doc.addPage('letter', orient);
-        const start = p * a.total, count = Math.min(a.total, estado.tablas.length - start);
-        const colsUsed = Math.min(a.cols, count), rowsUsed = Math.ceil(count / a.cols);
-        const blockW = colsUsed*c.ancho + (colsUsed-1)*c.separacion;
-        const blockH = rowsUsed*c.alto + (rowsUsed-1)*c.separacion;
-        const ox = (pageW-blockW)/2, oy = (pageH-blockH)/2;
-        for (let i = 0; i < count; i++) {
-          const col = i % a.cols, row = Math.floor(i/a.cols);
-          doc.addImage(estado.tablas[start+i].toDataURL('image/jpeg', .95), 'JPEG', ox+col*(c.ancho+c.separacion), oy+row*(c.alto+c.separacion), c.ancho, c.alto);
+  return copia;
+}
+
+function probarImagen(src) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve({ img, src });
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function cargarImagenesDesdeCarpeta() {
+  const resultados = await Promise.all(
+    RUTAS_IMAGENES.map(async carta => {
+      for (const ruta of carta.rutas) {
+        const res = await probarImagen(ruta);
+        if (res) {
+          return { id: carta.id, nombre: carta.nombre, img: res.img, src: res.src };
         }
       }
-      doc.save('spryotz_tablas_loteria.pdf');
-      $('tblMensaje').textContent = `PDF creado: ${pages} página(s).`;
-    } catch (e) { alert(e.message); $('tblMensaje').textContent = e.message; }
+      return null;
+    })
+  );
+
+  const encontradas = resultados.filter(Boolean);
+  if (encontradas.length > 0) {
+    imagenesCargadas = encontradas.sort((a, b) => a.id - b.id);
   }
-  $('tblFondoImagen').addEventListener('change', () => {
-    const file = $('tblFondoImagen').files?.[0]; if (!file) { estado.fondoImagen = null; return; }
-    if (!file.type.startsWith('image/')) { alert('Selecciona un archivo de imagen.'); return; }
-    const reader = new FileReader(); reader.onload = () => cargarImagen(reader.result).then(img => { estado.fondoImagen = img; $('tblMensaje').textContent = 'Fondo cargado. Genera las tablas para aplicarlo.'; }).catch(() => alert('No se pudo leer la imagen.')); reader.readAsDataURL(file);
+  return imagenesCargadas.length;
+}
+
+function detectarIdDesdeArchivo(nombreArchivo, indiceFallback) {
+  const match = nombreArchivo.match(/^(\d{1,2})(?:[_\s.-]|$)/);
+  if (match) {
+    const num = parseInt(match[1], 10);
+    if (num >= 1 && num <= NOMBRES_CARTAS.length) return num;
+  }
+  return indiceFallback + 1;
+}
+
+function cargarImagenesDesdeInput(files) {
+  return new Promise(resolve => {
+    const lista = Array.from(files || []).filter(f => f.type.startsWith("image/"));
+    if (lista.length === 0) {
+      resolve(0);
+      return;
+    }
+
+    const porId = new Map();
+    imagenesCargadas.forEach(item => porId.set(item.id, item));
+
+    let procesadas = 0;
+    lista.forEach((file, idx) => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const id = detectarIdDesdeArchivo(file.name, idx);
+          porId.set(id, {
+            id,
+            nombre: NOMBRES_CARTAS[id - 1] || `Carta ${id}`,
+            img,
+            src: e.target.result
+          });
+          procesadas++;
+          if (procesadas === lista.length) {
+            imagenesCargadas = Array.from(porId.values()).sort((a, b) => a.id - b.id);
+            resolve(imagenesCargadas.length);
+          }
+        };
+        img.onerror = () => {
+          procesadas++;
+          if (procesadas === lista.length) {
+            imagenesCargadas = Array.from(porId.values()).sort((a, b) => a.id - b.id);
+            resolve(imagenesCargadas.length);
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
   });
-  $('tblGenerar').addEventListener('click', generar);
-  $('tblDescargar').addEventListener('click', descargar);
-})();
+}
+
+function cambiarTipoLoteria(tipo) {
+  const esLamina = tipo === "lamina";
+  document.getElementById("formTablas")?.classList.toggle("oculto", esLamina);
+  document.getElementById("formLamina")?.classList.toggle("oculto", !esLamina);
+  if (esLamina) renderizarLaminaCanvas();
+}
+
+function renderGrillaFijas() {
+  const cont = document.getElementById("grillaFijas");
+  const gridSize = parseInt(document.getElementById("grid")?.value || "4", 10);
+  if (!cont) return;
+
+  cont.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+  cont.innerHTML = "";
+
+  for (let r = 0; r < gridSize; r++) {
+    for (let c = 0; c < gridSize; c++) {
+      const key = `${r}-${c}`;
+      const idFijo = cartasFijas[key];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "celda-fija" + (idFijo ? " fijada" : "");
+      btn.innerHTML = idFijo ? `#${idFijo}` : `Fila ${r + 1}<br>Col ${c + 1}`;
+      btn.title = idFijo ? `Carta #${idFijo} fijada (clic para quitar)` : "Clic para fijar carta";
+
+      btn.addEventListener("click", () => {
+        if (cartasFijas[key]) {
+          delete cartasFijas[key];
+          renderGrillaFijas();
+          return;
+        }
+        if (Object.keys(cartasFijas).length >= 10) {
+          setEstado("Máximo 10 cartas fijas permitidas.");
+          return;
+        }
+        const entrada = prompt(`Número de carta a fijar (1 a ${NOMBRES_CARTAS.length}):`, "1");
+        if (!entrada) return;
+        const num = parseInt(entrada, 10);
+        if (Number.isNaN(num) || num < 1 || num > NOMBRES_CARTAS.length) {
+          setEstado("Número de carta inválido.");
+          return;
+        }
+        cartasFijas[key] = num;
+        renderGrillaFijas();
+      });
+
+      cont.appendChild(btn);
+    }
+  }
+}
+
+function construirPoolCartas() {
+  return imagenesCargadas.length > 0
+    ? imagenesCargadas
+    : NOMBRES_CARTAS.map((nombre, i) => ({ id: i + 1, nombre, img: null, src: null }));
+}
+
+function obtenerJsPDF() {
+  if (window.jspdf && window.jspdf.jsPDF) return window.jspdf.jsPDF;
+  if (window.jsPDF) return window.jsPDF;
+  return null;
+}
+
+function descargarPDFTablas() {
+  const jsPDFClass = obtenerJsPDF();
+  if (!jsPDFClass) {
+    setEstado("No se cargó la librería jsPDF. Revisa tu conexión a internet.");
+    return;
+  }
+
+  const gridSize = parseInt(document.getElementById("grid")?.value || "4", 10);
+  const cantidad = Math.min(100, Math.max(1, parseInt(document.getElementById("cantidad")?.value || "10", 10)));
+  const anchoCm = parseFloat(document.getElementById("ancho")?.value || "6");
+  const altoCm = parseFloat(document.getElementById("alto")?.value || "6");
+  const contornos = Boolean(document.getElementById("contornos")?.checked);
+  const estiloFondo = document.getElementById("fondo")?.value || "blanco";
+  const totalCeldas = gridSize * gridSize;
+
+  const pool = construirPoolCartas();
+  if (pool.length < totalCeldas) {
+    setEstado(`Necesitas al menos ${totalCeldas} cartas para un grid ${gridSize}×${gridSize}.`);
+    return;
+  }
+
+  const fijasEntries = Object.entries(cartasFijas).filter(([key]) => {
+    const [r, c] = key.split("-").map(Number);
+    return r < gridSize && c < gridSize;
+  });
+
+  const idsFijos = new Set(fijasEntries.map(([, id]) => id));
+  const disponibles = pool.filter(c => !idsFijos.has(c.id));
+
+  const coloresFondo = {
+    blanco: [255, 255, 255],
+    crema: [255, 250, 235],
+    verde: [236, 253, 245],
+    papel: [245, 238, 220]
+  };
+  const rgb = coloresFondo[estiloFondo] || [255, 255, 255];
+
+  const doc = new jsPDFClass({ orientation: "portrait", unit: "mm", format: "letter" });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+
+  for (let t = 0; t < cantidad; t++) {
+    if (t > 0) doc.addPage();
+    doc.setFillColor(rgb[0], rgb[1], rgb[2]);
+    doc.rect(0, 0, pageW, pageH, "F");
+
+    const mezcladas = mezclar(disponibles);
+    const celdas = new Array(totalCeldas).fill(null);
+
+    for (const [key, idFijo] of fijasEntries) {
+      const [r, c] = key.split("-").map(Number);
+      celdas[r * gridSize + c] = pool.find(item => item.id === idFijo) || {
+        id: idFijo,
+        nombre: NOMBRES_CARTAS[idFijo - 1] || `Carta ${idFijo}`,
+        img: null,
+        src: null
+      };
+    }
+
+    let cursor = 0;
+    for (let i = 0; i < totalCeldas; i++) {
+      if (!celdas[i]) {
+        celdas[i] = mezcladas[cursor % mezcladas.length];
+        cursor++;
+      }
+    }
+
+    const totalW = Math.min(pageW - 24, gridSize * anchoCm * 10);
+    const totalH = Math.min(pageH - 36, gridSize * altoCm * 10);
+    const cellW = totalW / gridSize;
+    const cellH = totalH / gridSize;
+    const startX = (pageW - totalW) / 2;
+    const startY = 20;
+
+    doc.setFontSize(12);
+    doc.setTextColor(30, 41, 59);
+    doc.text(`Tabla #${t + 1}`, startX, 14);
+
+    celdas.forEach((carta, cIdx) => {
+      const r = Math.floor(cIdx / gridSize);
+      const c = cIdx % gridSize;
+      const x = startX + c * cellW;
+      const y = startY + r * cellH;
+
+      if (contornos) {
+        doc.setDrawColor(30, 41, 59);
+        doc.rect(x, y, cellW, cellH);
+      }
+
+      if (carta.src && carta.src.startsWith("data:image/")) {
+        try {
+          const formato = carta.src.includes("png") ? "PNG" : "JPEG";
+          doc.addImage(carta.src, formato, x + 1, y + 1, cellW - 2, cellH - 2);
+        } catch (_) {
+          doc.setFontSize(8);
+          doc.text(`#${carta.id} ${carta.nombre}`, x + 2, y + cellH / 2);
+        }
+      } else {
+        doc.setFontSize(8);
+        doc.text(`#${carta.id}`, x + 2, y + 6);
+        doc.text(carta.nombre.slice(0, 14), x + 2, y + cellH / 2);
+      }
+    });
+  }
+
+  doc.save("loteria_tablas.pdf");
+  setEstado(`PDF descargado con ${cantidad} tablas.`);
+}
+
+/*****************************************************
+ * LÁMINAS DE BARAJA (9x6 = 54 CARTAS) – HORIZONTAL
+ *****************************************************/
+const PALETA_LAMINA = [
+  "#16a34a", "#dc2626", "#0ea5e9", "#eab308", "#2563eb",
+  "#ec4899", "#0284c7", "#ef4444", "#15803d"
+];
+
+function obtenerDimensionesLaminaCm() {
+  const tam = document.getElementById("tamanoLamina")?.value || "carta";
+  if (tam === "oficio") return { anchoCm: 35.56, altoCm: 21.59, label: "Oficio" };
+  if (tam === "tabloide") return { anchoCm: 43.18, altoCm: 27.94, label: "Tabloide" };
+  if (tam === "personalizado") {
+    const w = Math.max(15, Math.min(120, parseFloat(document.getElementById("laminaAnchoCm")?.value || "35")));
+    const h = Math.max(10, Math.min(90, parseFloat(document.getElementById("laminaAltoCm")?.value || "22")));
+    return { anchoCm: w, altoCm: h, label: `${w}x${h}cm` };
+  }
+  return { anchoCm: 27.94, altoCm: 21.59, label: "Carta" };
+}
+
+function renderizarLaminaCanvas() {
+  const canvas = document.getElementById("canvasLamina");
+  const wrap = document.getElementById("laminaPreviewWrap");
+  if (!canvas) return null;
+
+  const { anchoCm, altoCm } = obtenerDimensionesLaminaCm();
+  const estilo = document.getElementById("estiloLamina")?.value || "clasico";
+  const mostrarTexto = Boolean(document.getElementById("mostrarNumerosLamina")?.checked);
+
+  const pxPerCm = 68;
+  const width = Math.round(anchoCm * pxPerCm);
+  const height = Math.round(altoCm * pxPerCm);
+  canvas.width = width;
+  canvas.height = height;
+
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+
+  const cols = 9;
+  const rows = 6;
+  const pad = Math.round(Math.min(width, height) * 0.015);
+  const cellW = (width - pad * 2) / cols;
+  const cellH = (height - pad * 2) / rows;
+  const pool = construirPoolCartas();
+
+  for (let i = 0; i < 54; i++) {
+    const id = i + 1;
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    const x = pad + c * cellW;
+    const y = pad + r * cellH;
+
+    const bgColor = estilo === "clasico"
+      ? PALETA_LAMINA[(r * 3 + c) % PALETA_LAMINA.length]
+      : "#f8fafc";
+
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(x, y, cellW, cellH);
+
+    const carta = pool.find(item => item.id === id) || {
+      id,
+      nombre: NOMBRES_CARTAS[i],
+      img: null,
+      src: null
+    };
+
+    const bannerH = mostrarTexto ? Math.max(18, cellH * 0.16) : 0;
+    const imgPad = Math.max(3, Math.min(cellW, cellH) * 0.04);
+    const imgX = x + imgPad;
+    const imgY = y + imgPad;
+    const imgW = Math.max(10, cellW - imgPad * 2);
+    const imgH = Math.max(10, cellH - bannerH - imgPad * 1.6);
+
+    if (carta.img && carta.img.complete && carta.img.naturalWidth > 0) {
+      const ratio = Math.min(imgW / carta.img.naturalWidth, imgH / carta.img.naturalHeight);
+      const drawW = carta.img.naturalWidth * ratio;
+      const drawH = carta.img.naturalHeight * ratio;
+      ctx.drawImage(carta.img, imgX + (imgW - drawW) / 2, imgY + (imgH - drawH) / 2, drawW, drawH);
+    } else {
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.fillRect(imgX, imgY, imgW, imgH);
+      ctx.fillStyle = "#0f172a";
+      ctx.font = `bold ${Math.max(12, Math.round(cellH * 0.14))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`#${id}`, imgX + imgW / 2, imgY + imgH / 2);
+    }
+
+    if (mostrarTexto) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.font = `bold ${Math.max(11, Math.round(cellH * 0.11))}px sans-serif`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(String(id), x + 5, y + 3);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+      ctx.fillRect(x, y + cellH - bannerH, cellW, bannerH);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `bold ${Math.max(9, Math.round(bannerH * 0.56))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(carta.nombre.toUpperCase(), x + cellW / 2, y + cellH - bannerH / 2, cellW - 6);
+    }
+
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = Math.max(1.5, width * 0.0018);
+    ctx.strokeRect(x, y, cellW, cellH);
+  }
+
+  wrap?.classList.remove("oculto");
+  return canvas;
+}
+
+function descargarImagenLamina() {
+  const canvas = renderizarLaminaCanvas();
+  if (!canvas) return;
+  const { label } = obtenerDimensionesLaminaCm();
+  const link = document.createElement("a");
+  link.download = `lamina_loteria_54_${label.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.png`;
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+  setEstado(`Lámina PNG descargada (${label}, horizontal).`);
+}
+
+function descargarPDFLamina() {
+  const jsPDFClass = obtenerJsPDF();
+  if (!jsPDFClass) {
+    setEstado("No se cargó la librería jsPDF. Revisa tu conexión a internet.");
+    return;
+  }
+
+  const { anchoCm, altoCm, label } = obtenerDimensionesLaminaCm();
+  const widthMm = anchoCm * 10;
+  const heightMm = altoCm * 10;
+
+  const doc = new jsPDFClass({
+    orientation: "landscape",
+    unit: "mm",
+    format: [widthMm, heightMm]
+  });
+
+  const canvas = renderizarLaminaCanvas();
+  if (canvas) {
+    doc.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, widthMm, heightMm);
+  }
+
+  doc.save(`lamina_loteria_54_${label.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.pdf`);
+  setEstado(`Lámina PDF horizontal descargada (${label}).`);
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  renderGrillaFijas();
+
+  document.getElementById("tipoLoteria")?.addEventListener("change", e => {
+    cambiarTipoLoteria(e.target.value);
+  });
+
+  document.getElementById("grid")?.addEventListener("change", () => {
+    cartasFijas = {};
+    renderGrillaFijas();
+  });
+
+  document.getElementById("btnLimpiarFijas")?.addEventListener("click", () => {
+    cartasFijas = {};
+    renderGrillaFijas();
+  });
+
+  document.getElementById("inputImagenesLamina")?.addEventListener("change", async e => {
+    const total = await cargarImagenesDesdeInput(e.target.files);
+    setEstado(`Imágenes cargadas: ${total}/${NOMBRES_CARTAS.length}.`);
+    renderizarLaminaCanvas();
+  });
+
+  document.getElementById("btnGenerarTablas")?.addEventListener("click", () => {
+    descargarPDFTablas();
+  });
+
+  document.getElementById("tamanoLamina")?.addEventListener("change", e => {
+    const esCustom = e.target.value === "personalizado";
+    document.getElementById("camposLaminaPersonalizada")?.classList.toggle("oculto", !esCustom);
+    renderizarLaminaCanvas();
+  });
+
+  ["laminaAnchoCm", "laminaAltoCm", "estiloLamina", "mostrarNumerosLamina"].forEach(id => {
+    document.getElementById(id)?.addEventListener("change", () => {
+      renderizarLaminaCanvas();
+    });
+  });
+
+  document.getElementById("btnGenerarLaminaImg")?.addEventListener("click", () => {
+    descargarImagenLamina();
+  });
+
+  document.getElementById("btnGenerarPlantilla")?.addEventListener("click", () => {
+    descargarPDFLamina();
+  });
+
+  const encontradas = await cargarImagenesDesdeCarpeta();
+  if (encontradas > 0) {
+    setEstado(`Imágenes detectadas: ${encontradas}/${NOMBRES_CARTAS.length}.`);
+  }
+});
