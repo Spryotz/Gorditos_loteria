@@ -31,7 +31,6 @@ function normalizarNombre(texto) {
 function construirRutasCarta(id, nombre) {
   const slug = normalizarNombre(nombre);
   const rutas = [];
-  // Prioridad directa para 1.jpg .. 54.jpg en /imagenes/ y en la raíz del repo
   for (const carpeta of CARPETAS_POSIBLES) {
     rutas.push(`${carpeta}/${id}.jpg`);
   }
@@ -53,8 +52,8 @@ const RUTAS_IMAGENES = NOMBRES_CARTAS.map((nombre, i) => ({
   rutas: construirRutasCarta(i + 1, nombre)
 }));
 
-let imagenesCargadas = []; // [{id, nombre, img, src}]
-let cartasFijas = {};      // { "fila-col": idCarta }
+let imagenesCargadas = [];
+let cartasFijas = {};
 
 function setEstado(texto) {
   const el = document.getElementById("estado");
@@ -262,6 +261,23 @@ function obtenerSrcParaPDF(carta) {
   return null;
 }
 
+function calcularCapacidadOrientacion(pageW, pageH, margenX, margenTop, margenBottom, tablaW, slotH, gapMm) {
+  const usableW = Math.max(10, pageW - margenX * 2);
+  const usableH = Math.max(10, pageH - margenTop - margenBottom);
+  const cols = Math.max(1, Math.floor((usableW + gapMm) / (tablaW + gapMm)));
+  const rows = Math.max(1, Math.floor((usableH + gapMm) / (slotH + gapMm)));
+  const usadosW = cols * tablaW + Math.max(0, cols - 1) * gapMm;
+  const usadosH = rows * slotH + Math.max(0, rows - 1) * gapMm;
+  return {
+    usableW,
+    usableH,
+    cols,
+    rows,
+    total: cols * rows,
+    desperdicio: Math.max(0, usableW - usadosW) + Math.max(0, usableH - usadosH)
+  };
+}
+
 function descargarPDFTablas() {
   const jsPDFClass = obtenerJsPDF();
   if (!jsPDFClass) {
@@ -308,38 +324,54 @@ function descargarPDFTablas() {
   const labelOffsetMm = 5;
   const slotH = tablaH + labelOffsetMm;
 
-  const margenX = 10;
-  const margenTop = 10;
-  const margenBottom = 10;
+  const margenX = 8;
+  const margenTop = 8;
+  const margenBottom = 8;
 
-  let pageW = 215.9;
-  let pageH = 279.4;
-  let formatoDoc = "letter";
+  const letterW = 215.9;
+  const letterH = 279.4;
+
+  const capPortrait = calcularCapacidadOrientacion(letterW, letterH, margenX, margenTop, margenBottom, tablaW, slotH, gapMm);
+  const capLandscape = calcularCapacidadOrientacion(letterH, letterW, margenX, margenTop, margenBottom, tablaW, slotH, gapMm);
+
+  const cabePortrait = tablaW <= capPortrait.usableW && slotH <= capPortrait.usableH;
+  const cabeLandscape = tablaW <= capLandscape.usableW && slotH <= capLandscape.usableH;
+
   let orientacionDoc = "portrait";
+  let formatoDoc = "letter";
+  let pageW = letterW;
+  let pageH = letterH;
 
-  if (tablaW > pageW - margenX * 2 || slotH > pageH - margenTop - margenBottom) {
-    if (tablaW <= 279.4 - margenX * 2 && slotH <= 215.9 - margenTop - margenBottom) {
+  if (cabePortrait || cabeLandscape) {
+    const elegirLandscape =
+      cabeLandscape &&
+      (!cabePortrait ||
+        capLandscape.total > capPortrait.total ||
+        (capLandscape.total === capPortrait.total && capLandscape.desperdicio < capPortrait.desperdicio));
+
+    if (elegirLandscape) {
       orientacionDoc = "landscape";
-      pageW = 279.4;
-      pageH = 215.9;
-      formatoDoc = "letter";
+      pageW = letterH;
+      pageH = letterW;
     } else {
-      pageW = Math.max(215.9, tablaW + margenX * 2);
-      pageH = Math.max(279.4, slotH + margenTop + margenBottom);
-      orientacionDoc = pageW >= pageH ? "landscape" : "portrait";
-      formatoDoc = orientacionDoc === "landscape" ? [pageH, pageW] : [pageW, pageH];
+      orientacionDoc = "portrait";
+      pageW = letterW;
+      pageH = letterH;
     }
+  } else {
+    pageW = Math.max(letterW, tablaW + margenX * 2);
+    pageH = Math.max(letterH, slotH + margenTop + margenBottom);
+    orientacionDoc = pageW >= pageH ? "landscape" : "portrait";
+    formatoDoc = orientacionDoc === "landscape" ? [pageH, pageW] : [pageW, pageH];
   }
 
   const doc = new jsPDFClass({ orientation: orientacionDoc, unit: "mm", format: formatoDoc });
   pageW = doc.internal.pageSize.getWidth();
   pageH = doc.internal.pageSize.getHeight();
-  const usableW = pageW - margenX * 2;
-  const usableH = pageH - margenTop - margenBottom;
 
-  const colsPorPagina = Math.max(1, Math.floor((usableW + gapMm) / (tablaW + gapMm)));
-  const filasPorPagina = Math.max(1, Math.floor((usableH + gapMm) / (slotH + gapMm)));
-  const tablasPorPagina = colsPorPagina * filasPorPagina;
+  const capFinal = calcularCapacidadOrientacion(pageW, pageH, margenX, margenTop, margenBottom, tablaW, slotH, gapMm);
+  const colsPorPagina = capFinal.cols;
+  const tablasPorPagina = capFinal.total;
 
   const pintarFondoPagina = () => {
     doc.setFillColor(rgb[0], rgb[1], rgb[2]);
@@ -360,20 +392,8 @@ function descargarPDFTablas() {
     const colSlot = slotEnPagina % colsPorPagina;
     const filaSlot = Math.floor(slotEnPagina / colsPorPagina);
 
-    const restantesEnPagina = Math.min(tablasPorPagina, cantidad - (t - slotEnPagina));
-    const filasEnEstaPagina = Math.ceil(restantesEnPagina / colsPorPagina);
-    const tablasEnEstaFila = Math.min(
-      colsPorPagina,
-      Math.max(1, restantesEnPagina - filaSlot * colsPorPagina)
-    );
-
-    const totalBloqueW = tablasEnEstaFila * tablaW + (tablasEnEstaFila - 1) * gapMm;
-    const totalBloqueH = filasEnEstaPagina * slotH + (filasEnEstaPagina - 1) * gapMm;
-    const inicioBloqueX = margenX + Math.max(0, (usableW - totalBloqueW) / 2);
-    const inicioBloqueY = margenTop + Math.max(0, (usableH - totalBloqueH) / 2);
-
-    const startX = inicioBloqueX + colSlot * (tablaW + gapMm);
-    const startY = inicioBloqueY + filaSlot * (slotH + gapMm) + labelOffsetMm;
+    const startX = margenX + colSlot * (tablaW + gapMm);
+    const startY = margenTop + filaSlot * (slotH + gapMm) + labelOffsetMm;
 
     const mezcladas = mezclar(disponibles);
     const celdas = new Array(totalCeldas).fill(null);
@@ -427,14 +447,17 @@ function descargarPDFTablas() {
     });
   }
 
+  const etiquetaOrientacion = orientacionDoc === "landscape" ? "horizontal" : "vertical";
   doc.save("loteria_tablas.pdf");
-  setEstado(`PDF descargado: ${cantidad} tablas de ${anchoCm}×${altoCm} cm en ${paginasUsadas} página(s) (sep. ${separacionCm} cm).`);
+  setEstado(
+    `PDF descargado: ${cantidad} tablas de ${anchoCm}×${altoCm} cm en ${paginasUsadas} página(s) (${etiquetaOrientacion}, máx. ${tablasPorPagina}/hoja).`
+  );
 }
 
 /*****************************************************
  * PLANTILLA / LÁMINA (plantilla.jpg) – HORIZONTAL
  *****************************************************/
-let plantillaCargada = null; // { img, src }
+let plantillaCargada = null;
 const RUTAS_PLANTILLA = [
   "plantilla.jpg",
   "plantilla.jpeg",
