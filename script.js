@@ -67,6 +67,7 @@ function mezclar(arr) {
 function probarImagen(src) {
   return new Promise(resolve => {
     const img = new Image();
+    img.crossOrigin = "anonymous";
     img.onload = () => resolve({ img, src });
     img.onerror = () => resolve(null);
     img.src = src;
@@ -209,6 +210,31 @@ function obtenerJsPDF() {
   return null;
 }
 
+function obtenerSrcParaPDF(carta) {
+  if (carta.src && carta.src.startsWith("data:image/")) {
+    return {
+      dataUrl: carta.src,
+      formato: carta.src.includes("png") ? "PNG" : "JPEG"
+    };
+  }
+  if (carta.img && carta.img.complete && carta.img.naturalWidth > 0) {
+    try {
+      const c = document.createElement("canvas");
+      c.width = carta.img.naturalWidth;
+      c.height = carta.img.naturalHeight;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(carta.img, 0, 0);
+      return {
+        dataUrl: c.toDataURL("image/jpeg", 0.9),
+        formato: "JPEG"
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+  return null;
+}
+
 function descargarPDFTablas() {
   const jsPDFClass = obtenerJsPDF();
   if (!jsPDFClass) {
@@ -298,10 +324,10 @@ function descargarPDFTablas() {
         doc.rect(x, y, cellW, cellH);
       }
 
-      if (carta.src && carta.src.startsWith("data:image/")) {
+      const imgPDF = obtenerSrcParaPDF(carta);
+      if (imgPDF) {
         try {
-          const formato = carta.src.includes("png") ? "PNG" : "JPEG";
-          doc.addImage(carta.src, formato, x + 1, y + 1, cellW - 2, cellH - 2);
+          doc.addImage(imgPDF.dataUrl, imgPDF.formato, x + 1, y + 1, cellW - 2, cellH - 2);
         } catch (_) {
           doc.setFontSize(8);
           doc.text(`#${carta.id} ${carta.nombre}`, x + 2, y + cellH / 2);
