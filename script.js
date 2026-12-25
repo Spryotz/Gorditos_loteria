@@ -312,25 +312,28 @@ function descargarPDFTablas() {
   const margenTop = 10;
   const margenBottom = 10;
 
+  let pageW = 215.9;
+  let pageH = 279.4;
   let formatoDoc = "letter";
   let orientacionDoc = "portrait";
-  const maxLetterW = 215.9 - margenX * 2;
-  const maxLetterH = 279.4 - margenTop - margenBottom;
 
-  if (tablaW > maxLetterW || slotH > maxLetterH) {
+  if (tablaW > pageW - margenX * 2 || slotH > pageH - margenTop - margenBottom) {
     if (tablaW <= 279.4 - margenX * 2 && slotH <= 215.9 - margenTop - margenBottom) {
       orientacionDoc = "landscape";
+      pageW = 279.4;
+      pageH = 215.9;
+      formatoDoc = "letter";
     } else {
-      formatoDoc = [
-        Math.max(215.9, tablaW + margenX * 2),
-        Math.max(279.4, slotH + margenTop + margenBottom)
-      ];
+      pageW = Math.max(215.9, tablaW + margenX * 2);
+      pageH = Math.max(279.4, slotH + margenTop + margenBottom);
+      orientacionDoc = pageW >= pageH ? "landscape" : "portrait";
+      formatoDoc = orientacionDoc === "landscape" ? [pageH, pageW] : [pageW, pageH];
     }
   }
 
   const doc = new jsPDFClass({ orientation: orientacionDoc, unit: "mm", format: formatoDoc });
-  const pageW = doc.internal.pageSize.getWidth();
-  const pageH = doc.internal.pageSize.getHeight();
+  pageW = doc.internal.pageSize.getWidth();
+  pageH = doc.internal.pageSize.getHeight();
   const usableW = pageW - margenX * 2;
   const usableH = pageH - margenTop - margenBottom;
 
@@ -484,21 +487,12 @@ function renderizarLaminaCanvas() {
   ctx.fillRect(0, 0, width, height);
 
   if (plantillaCargada && plantillaCargada.img && plantillaCargada.img.naturalWidth > 0) {
-    const pad = Math.round(Math.min(width, height) * 0.015);
-    const boxW = width - pad * 2;
-    const boxH = height - pad * 2;
-    const ratio = Math.min(boxW / plantillaCargada.img.naturalWidth, boxH / plantillaCargada.img.naturalHeight);
-    const drawW = plantillaCargada.img.naturalWidth * ratio;
-    const drawH = plantillaCargada.img.naturalHeight * ratio;
-    const drawX = (width - drawW) / 2;
-    const drawY = (height - drawH) / 2;
-
-    ctx.drawImage(plantillaCargada.img, drawX, drawY, drawW, drawH);
+    ctx.drawImage(plantillaCargada.img, 0, 0, width, height);
 
     if (estilo === "limpio") {
       ctx.strokeStyle = "#0f172a";
       ctx.lineWidth = Math.max(2, width * 0.002);
-      ctx.strokeRect(drawX, drawY, drawW, drawH);
+      ctx.strokeRect(0, 0, width, height);
     }
   } else {
     ctx.fillStyle = "#f8fafc";
@@ -542,29 +536,24 @@ async function descargarPDFLamina() {
   const widthMm = anchoCm * 10;
   const heightMm = altoCm * 10;
 
+  const orientacionLamina = widthMm >= heightMm ? "landscape" : "portrait";
+  const formatoLamina = orientacionLamina === "landscape" ? [heightMm, widthMm] : [widthMm, heightMm];
   const doc = new jsPDFClass({
-    orientation: "landscape",
+    orientation: orientacionLamina,
     unit: "mm",
-    format: [widthMm, heightMm]
+    format: formatoLamina
   });
+
+  const finalW = doc.internal.pageSize.getWidth();
+  const finalH = doc.internal.pageSize.getHeight();
 
   if (plantillaCargada && plantillaCargada.src && plantillaCargada.src.startsWith("data:image/")) {
     const formato = plantillaCargada.src.includes("png") ? "PNG" : "JPEG";
-    const padMm = 3;
-    const maxW = widthMm - padMm * 2;
-    const maxH = heightMm - padMm * 2;
-    const natW = plantillaCargada.img?.naturalWidth || widthMm;
-    const natH = plantillaCargada.img?.naturalHeight || heightMm;
-    const ratio = Math.min(maxW / natW, maxH / natH);
-    const drawW = natW * ratio;
-    const drawH = natH * ratio;
-    const drawX = (widthMm - drawW) / 2;
-    const drawY = (heightMm - drawH) / 2;
-    doc.addImage(plantillaCargada.src, formato, drawX, drawY, drawW, drawH);
+    doc.addImage(plantillaCargada.src, formato, 0, 0, finalW, finalH);
   } else {
     const canvas = renderizarLaminaCanvas();
     if (canvas) {
-      doc.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, widthMm, heightMm);
+      doc.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, finalW, finalH);
     }
   }
 
