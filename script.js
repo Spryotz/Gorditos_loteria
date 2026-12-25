@@ -72,9 +72,10 @@ function mezclar(arr) {
 
 async function probarImagen(src) {
   try {
-    const resp = await fetch(src, { cache: "no-store" });
+    const resp = await fetch(src, { cache: "default" });
     if (!resp.ok) return null;
     const blob = await resp.blob();
+    if (!blob.type.startsWith("image/") && blob.size === 0) return null;
     const dataUrl = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result);
@@ -87,7 +88,7 @@ async function probarImagen(src) {
       el.onerror = () => resolve(null);
       el.src = dataUrl;
     });
-    if (!img) return null;
+    if (!img || !img.naturalWidth) return null;
     return { img, src: dataUrl };
   } catch (_) {
     return new Promise(resolve => {
@@ -544,7 +545,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderizarLaminaCanvas();
   });
 
-  document.getElementById("btnGenerarTablas")?.addEventListener("click", () => {
+  document.getElementById("btnGenerarTablas")?.addEventListener("click", async () => {
+    if (imagenesCargadas.length === 0) {
+      setEstado("Intentando cargar imágenes antes de generar el PDF...");
+      await cargarImagenesDesdeCarpeta();
+    }
     descargarPDFTablas();
   });
 
@@ -568,8 +573,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     descargarPDFLamina();
   });
 
+  setEstado("Buscando imágenes (1.jpg..54.jpg)...");
   const encontradas = await cargarImagenesDesdeCarpeta();
   if (encontradas > 0) {
     setEstado(`Imágenes detectadas: ${encontradas}/${NOMBRES_CARTAS.length}.`);
+  } else {
+    setEstado("No se detectaron imágenes en carpeta (0/54). Revisa la ruta o súbelas manualmente.");
   }
 });
