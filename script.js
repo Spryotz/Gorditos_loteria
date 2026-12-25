@@ -300,11 +300,11 @@ function descargarPDFTablas() {
   };
   const rgb = coloresFondo[estiloFondo] || [255, 255, 255];
 
-  const cellW = anchoCm * 10;
-  const cellH = altoCm * 10;
+  const tablaW = anchoCm * 10;
+  const tablaH = altoCm * 10;
+  const cellW = tablaW / gridSize;
+  const cellH = tablaH / gridSize;
   const gapMm = separacionCm * 10;
-  const tablaW = gridSize * cellW;
-  const tablaH = gridSize * cellH;
   const labelOffsetMm = 5;
   const slotH = tablaH + labelOffsetMm;
 
@@ -312,7 +312,23 @@ function descargarPDFTablas() {
   const margenTop = 10;
   const margenBottom = 10;
 
-  const doc = new jsPDFClass({ orientation: "portrait", unit: "mm", format: "letter" });
+  let formatoDoc = "letter";
+  let orientacionDoc = "portrait";
+  const maxLetterW = 215.9 - margenX * 2;
+  const maxLetterH = 279.4 - margenTop - margenBottom;
+
+  if (tablaW > maxLetterW || slotH > maxLetterH) {
+    if (tablaW <= 279.4 - margenX * 2 && slotH <= 215.9 - margenTop - margenBottom) {
+      orientacionDoc = "landscape";
+    } else {
+      formatoDoc = [
+        Math.max(215.9, tablaW + margenX * 2),
+        Math.max(279.4, slotH + margenTop + margenBottom)
+      ];
+    }
+  }
+
+  const doc = new jsPDFClass({ orientation: orientacionDoc, unit: "mm", format: formatoDoc });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const usableW = pageW - margenX * 2;
@@ -409,7 +425,7 @@ function descargarPDFTablas() {
   }
 
   doc.save("loteria_tablas.pdf");
-  setEstado(`PDF descargado: ${cantidad} tablas en ${paginasUsadas} página(s) (${anchoCm}×${altoCm} cm, sep. ${separacionCm} cm).`);
+  setEstado(`PDF descargado: ${cantidad} tablas de ${anchoCm}×${altoCm} cm en ${paginasUsadas} página(s) (sep. ${separacionCm} cm).`);
 }
 
 /*****************************************************
